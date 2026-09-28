@@ -53,6 +53,23 @@ Windows 11.
 
 ---
 
+## 2026-09-28 — Chunk limitati anche in caratteri (`chunking.py`)
+
+`chunk_text` misurava il chunk solo in parole separate da spazi. Un JSON compatto,
+che di spazi non ne ha, era una parola sola e quindi un chunk solo; la pipeline lo
+tronca in silenzio a 8.192 token (intorno al carattere 19.000) e il resto non lo
+legge nessuno. Su 1.000 record anagrafici in JSON compatto restavano in chiaro i
+nomi di 753, senza alcun segnale nell'output.
+
+Un chunk ora non supera 2.500 caratteri, e una "parola" piu' lunga di un chunk si
+spezza dopo `,` `;` `|`. Sulla prosa non cambia nulla: su 481M caratteri di
+Wikipedia e testo legale i chunk sono identici uno per uno, salvo 15 documenti: 13
+con tabelle di sostanze chimiche e marcatori di impaginazione, 2 file di log.
+`chunk_text` passa in `src/app/chunking.py`, senza torch, per poterlo testare senza
+il modello.
+
+---
+
 ## 2026-09-25 — Un PDF protetto da password rispondeva "document closed or encrypted" (`app.py`)
 
 `pdf_export` aveva già il messaggio chiaro, ma l'estrazione del testo fallisce prima: con un
