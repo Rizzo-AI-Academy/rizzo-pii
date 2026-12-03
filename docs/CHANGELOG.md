@@ -5,6 +5,41 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-03 — PDF censurato: ripristino per pagina, valori in chiaro in giallo, aree a mano, guida (`app.py`, `pdf_export.py`, `pdf_text.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Nel "PDF censurato" l'utente poteva
+solo accettare o no un'intera anonimizzazione: un falso positivo (un CAP, un numero di
+articolo, una data di un curriculum) restava coperto in tutto il documento, e un valore che il
+modello non aveva riconosciuto restava leggibile senza modo di coprirlo. Ora si corregge a mano,
+pagina per pagina, e il risultato resta coerente fra PDF, testo, "Copia per ChatGPT" e dizionario.
+
+- **Ripristino per pagina.** Un clic su un riquadro viola (o un rettangolo trascinato su più
+  riquadri) mostra il dato in chiaro **solo in quella pagina**. L'unità è la coppia
+  (segnaposto, pagina), parametro `keep` di `/pdf/preview` e `/pdf`. Accanto al PDF c'è la lista
+  "pagina per pagina" (pagine richiudibili, "Tutta la pagina"). Le scelte sono una bozza che si
+  applica con **Applica**; **Indietro/Avanti** annullano e rifanno, **Annulla** scarta tutto.
+- **Valori rimasti in chiaro in giallo.** `redact_pdf` restituisce in `report["warn"]` dove sono
+  finiti i valori residui o saltati; l'UI li evidenzia in giallo e un clic li copre. Il popup
+  "N valori sono rimasti in chiaro" rimanda a quei riquadri.
+- **Aree a mano.** Trascinando su testo non coperto, `POST /pdf/area` risolve cosa c'è sotto
+  (parola intera, o niente: logo, immagine, testo non letto dall'OCR) e propone di coprirlo.
+  Parametro `manual` di `/analyze` e `/pdf`; etichetta `MANUAL`, segnaposto `[MANUAL_n]`
+  (nel dizionario) o `[AREA]` per un'area senza testo (non ripristinabile). Vale per **una**
+  occorrenza (la scelta), non per tutte le uguali. Maiusc+trascina copre solo l'area disegnata
+  anche se tocca un riquadro vicino. Sulle pagine scansionate l'area si dipinge sui pixel.
+- **Interfaccia.** Divisorio trascinabile fra Documento e Risultato, pulsante per aprire il
+  risultato a tutto schermo (Esc chiude), pulsante `?` con la legenda dei colori e delle
+  scorciatoie (testi IT/EN in `T.it.help` / `T.en.help`).
+
+Test: `tests/test_keep_per_pagina.py` e `tests/test_aree_manuali.py` (33 casi). Importano
+`app.py` con un modello finto, quindi non servono torch né pesi: bastano Flask, PyMuPDF e numpy.
+Per questo `tests.yml` ha un secondo job, `unittest-app`, che li installa (~30 s) e fa girare
+anche i test dell'app e del PDF che nel primo job si saltavano (da 53 saltati a 2, i due
+che richiedono OpenCV). Rimasti fuori: più occorrenze con un solo gesto; la numerazione
+`[MANUAL_n]` segue l'ordine di comparsa nella lista.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
