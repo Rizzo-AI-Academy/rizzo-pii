@@ -405,25 +405,35 @@ def _pad(rect, page_rect):
     return r & page_rect
 
 
-def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals):
+def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals,
+                         keep=(), boxes_out=None):
     """Redazione sui pixel di una pagina letta con l'OCR. Ritorna
-    ({placeholder: occorrenze}, n_timbri)."""
+    ({placeholder: occorrenze}, n_timbri).
+    keep: placeholder da lasciare IN CHIARO in questa pagina. boxes_out: lista che
+    riceve (rect, placeholder, in_chiaro) per l'UI (caselle cliccabili)."""
     import numpy as np
 
     page.remove_rotation()      # coordinate OCR = pagina com'e' vista (ocr.py)
     prect = page.rect
     text, boxes = _ocr_char_index(ocr_page)
-    hits, taken, labels = {}, [], []
+    hits, taken, labels, ghosts = {}, [], [], []   # ghosts: caselle in chiaro (non dipinte)
     if text.strip():
         for ph, _val, pat in usable:
             for m in pat.finditer(text):
                 placed = False
                 for r in _match_rects(boxes, m):
                     r = _pad(r, prect)
-                    if r.is_empty or _covered(r, taken):
+                    if r.is_empty or _covered(r, taken + ghosts):
+                        continue
+                    if ph in keep:                 # in chiaro: nessun pixel toccato
+                        ghosts.append(r)
+                        if boxes_out is not None:
+                            boxes_out.append((fitz.Rect(r), ph, True))
                         continue
                     taken.append(r)
                     labels.append((r, ph))
+                    if boxes_out is not None:
+                        boxes_out.append((fitz.Rect(r), ph, False))
                     placed = True
                 if placed:
                     hits[ph] = hits.get(ph, 0) + 1
@@ -473,7 +483,7 @@ def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals)
 
 
 def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
-               ocr_pages=None, redact_seals=True):
+               ocr_pages=None, redact_seals=True, keep_pages=None):
     """PDF originale -> PDF con redazione vera + placeholder al posto delle PII.
 
     mapping: {"[FULLNAME_1]": "Mario Rossi", ...} (il dizionario di analyze()).
@@ -481,7 +491,13 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         l'OCR (scansioni). Su quelle la redazione avviene sui PIXEL e la pagina
         esce come immagine coperta + placeholder (vedi _redact_scanned_page).
     redact_seals: sulle pagine OCR copre anche i timbri trovati dal layout.
+    keep_pages: {pagina 0-based: {placeholder}} = valori da lasciare IN CHIARO in
+        QUELLA pagina (le altre pagine restano redatte). E' lo stesso `keep` passato
+        ad app.analyze: PDF e testo anonimizzato restano allineati.
     Ritorna (bytes, report) con report = {
+        "boxes":          caselle per l'UI: [{"p": pagina, "ph": placeholder,
+                          "r": [x0, y0, x1, y1] in punti della pagina COME RENDERIZZATA,
+                          "clear": True se lasciata in chiaro}],
         "occurrences":    occorrenze redatte nel testo di pagina,
         "by_placeholder": {placeholder: n_occorrenze},
         "not_found":      placeholder cercati ma senza occorrenze di pagina,
@@ -497,6 +513,8 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     }
     """
     ocr_pages = ocr_pages or {}
+    keep_pages = {int(p): set(v) for p, v in (keep_pages or {}).items()}
+    kept_any = set().union(*keep_pages.values()) if keep_pages else set()
     if not isinstance(mapping, dict) or not mapping:
         raise PdfError("Dizionario vuoto: anonimizza prima il documento.")
     items = [(ph, v) for ph, v in mapping.items()
@@ -531,21 +549,37 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     patterns = [(pat, ph) for ph, _, pat in usable]   # per annot/widget/TOC
     total = n_annots = n_widgets = n_seals = 0
     raster_pages = []
+    ui_boxes = []
+
+    def _ui_box(pno, page, r, ph, clear, rotated=True):
+        rr = fitz.Rect(r)
+        if rotated and page.rotation:          # coordinate come renderizzate
+            rr = (rr * page.rotation_matrix).normalize()
+        box = {"p": pno, "ph": ph, "clear": clear,
+               "r": [round(rr.x0, 1), round(rr.y0, 1),
+                     round(rr.x1, 1), round(rr.y1, 1)]}
+        ui_boxes.append(box)
 
     for pno, page in enumerate(doc):
+        here = keep_pages.get(pno, set())            # in chiaro in questa pagina
+        patterns_p = [(pat, ph) for pat, ph in patterns if ph not in here]
         if pno in ocr_pages:
+            page_boxes = []
             hits, seals = _redact_scanned_page(page, ocr_pages[pno], usable,
-                                               fill, text_color, redact_seals)
+                                               fill, text_color, redact_seals,
+                                               keep=here, boxes_out=page_boxes)
+            for r, ph, clear in page_boxes:          # dopo remove_rotation: gia' "come viste"
+                _ui_box(pno, page, r, ph, clear, rotated=False)
             for ph, n in hits.items():
                 by_ph[ph] += n
                 total += n
             n_seals += seals
             raster_pages.append(pno)
-            n_annots += _scrub_annots(page, patterns)
-            n_widgets += _scrub_widgets(page, patterns)
+            n_annots += _scrub_annots(page, patterns_p)
+            n_widgets += _scrub_widgets(page, patterns_p)
             continue
         text, boxes = _page_char_index(page)
-        taken = []
+        taken, redacted_here = [], False
         if text.strip():
             for ph, val, pat in usable:
                 for m in pat.finditer(text):
@@ -554,6 +588,12 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
                     for r in rects:
                         if _covered(r, taken):
                             continue
+                        if ph in here:               # lasciato in chiaro in questa pagina
+                            taken.append(fitz.Rect(r))   # niente doppioni piu' corti sopra
+                            _ui_box(pno, page, r, ph, True)
+                            continue
+                        _ui_box(pno, page, r, ph, False)
+                        redacted_here = True
                         fs = 0 if labeled else _fit_fontsize(ph, r)
                         _add_redact_annot(page, r, ph if fs else None,
                                           fs or 6, fill, text_color)
@@ -563,11 +603,11 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
                     if placed_any:
                         by_ph[ph] += 1
                         total += 1
-        if taken:
+        if redacted_here:
             page.apply_redactions()   # rimozione VERA dal content stream
         # dopo le redazioni: annotazioni e campi modulo non sono content stream
-        n_annots += _scrub_annots(page, patterns)
-        n_widgets += _scrub_widgets(page, patterns)
+        n_annots += _scrub_annots(page, patterns_p)
+        n_widgets += _scrub_widgets(page, patterns_p)
 
     n_toc = _scrub_toc(doc, patterns)
     n_emb = _strip_embedded(doc)
@@ -575,11 +615,14 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     out = doc.tobytes(garbage=3, deflate=True)
     doc.close()
 
-    checked = [(ph, v) for ph, v in items if ph in by_ph]
+    # un valore lasciato in chiaro in QUALCHE pagina e' leggibile di proposito: non e' un
+    # residuo (le altre sue pagine restano redatte, il controllo le esclude per intero)
+    checked = [(ph, v) for ph, v in items if ph in by_ph and ph not in kept_any]
     return out, {
+        "boxes": ui_boxes,
         "occurrences": total,
         "by_placeholder": by_ph,
-        "not_found": [ph for ph, n in by_ph.items() if n == 0],
+        "not_found": [ph for ph, n in by_ph.items() if n == 0 and ph not in kept_any],
         "skipped": skipped,
         "residual": _verify_residuals(out, checked),
         "annots": n_annots,

@@ -431,8 +431,26 @@ def _norm(s):
     return re.sub(r"\s+", " ", s.strip()).casefold()
 
 
-def analyze(text, excluded=None, mapping_enabled=True):
-    """excluded = tag da NON anonimizzare: le entita' di quel tipo vengono scartate
+def _page_of(spans, pos):
+    """Pagina (0-based) del pezzo di testo che contiene l'offset `pos`; None se cade
+    fuori da ogni pagina (segnalibri, separatori). `spans` = [(inizio, fine, pagina)]."""
+    i = bisect.bisect_right(spans, pos, key=lambda sp: sp[0]) - 1
+    if i >= 0 and spans[i][0] <= pos < spans[i][1]:
+        return spans[i][2]
+    return None
+
+
+def analyze(text, excluded=None, mapping_enabled=True, spans=None, keep=None):
+    """spans/keep = ripristino per pagina (solo documenti PDF). `spans` e' la mappa
+    offset->pagina di pdf_text.collect_readable_text; `keep` e' l'insieme di coppie
+    (placeholder, pagina 0-based) che l'utente ha scelto di lasciare IN CHIARO in quella
+    pagina. La numerazione dei placeholder NON cambia (si calcola su tutte le entita'),
+    cosi' le coppie restano valide fra un'analisi e la successiva; le entita' ripristinate
+    escono come testo normale e un placeholder sparisce dal dizionario solo se non e'
+    piu' usato da nessuna parte. Il PDF (pdf_export.redact_pdf) riceve lo STESSO `keep`:
+    testo, dizionario e PDF restano allineati.
+
+    excluded = tag da NON anonimizzare: le entita' di quel tipo vengono scartate
     prima della fusione, quindi il valore resta in chiaro nel testo di output.
 
     mapping_enabled=False -> anonimizzazione DEFINITIVA: nessun dizionario
@@ -464,12 +482,31 @@ def analyze(text, excluded=None, mapping_enabled=True):
                 mapping[ph] = val
             e["ph"] = ph
 
+    # pagina di ogni entita' e ripristino per pagina (vedi docstring)
+    keep = set(keep or ())
+    occ = {}                                      # (pagina, ph) -> [n, ripristinata]
+    for e in kept:
+        e["page"] = _page_of(spans, e["start"]) if spans else None
+        e["clear"] = e["page"] is not None and (e["ph"], e["page"]) in keep
+        if e["page"] is not None:
+            o = occ.setdefault((e["page"], e["ph"]), [0, e["clear"], e["label"]])
+            o[0] += 1
+    used = {e["ph"] for e in kept if not e["clear"]}
+    mapping = {ph: v for ph, v in mapping.items() if ph in used}
+
     # segmenti per la preview + testo anonimizzato + statistiche
     segments, anon, by_label, by_source, pos = [], [], {}, {}, 0
+    n_ent = 0
     for e in kept:
         if e["start"] > pos:
             segments.append({"t": text[pos:e["start"]]})
             anon.append(text[pos:e["start"]])
+        if e["clear"]:                            # in chiaro: resta com'e' nel testo
+            segments.append({"t": text[e["start"]:e["end"]]})
+            anon.append(text[e["start"]:e["end"]])
+            pos = e["end"]
+            continue
+        n_ent += 1
         seg = {
             "label": e["label"],
             "ph": e["ph"],
@@ -494,11 +531,14 @@ def analyze(text, excluded=None, mapping_enabled=True):
         "mapping_enabled": mapping_enabled,
         "n_chunks": n_chunks,
         "n_chars": len(text),
-        "n_entities": len(kept),
-        "n_unique": len(seen),
+        "n_entities": n_ent,
+        "n_unique": len(used),
         "by_label": dict(sorted(by_label.items(), key=lambda x: -x[1])),
         "by_source": by_source,
         "excluded_tags": sorted(excluded),
+        # una riga per (pagina, placeholder): e' la lista "per pagina" della UI. Solo PDF.
+        "occurrences": [{"page": p, "ph": ph, "label": lab, "n": n, "clear": clr}
+                        for (p, ph), (n, clr, lab) in sorted(occ.items())] if spans else None,
     }
 
 
@@ -758,13 +798,47 @@ def _ocr_info(res):
             "elapsed": res.get("elapsed"), "available": res.get("available")}
 
 
+def _parse_keep(raw):
+    """Parametro `keep`: lista di coppie [placeholder, pagina 0-based] (JSON, anche
+    come stringa) = valori da lasciare in chiaro in quella pagina. Ritorna un set di
+    tuple; input malformato -> _ReqError (meglio fermarsi che anonimizzare di meno
+    senza dirlo)."""
+    if raw in (None, "", []):
+        return set()
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        out = {(str(ph), int(pg)) for ph, pg in data}
+    except (ValueError, TypeError):
+        raise _ReqError("Parametro keep non valido: attese coppie [placeholder, pagina].")
+    if len(out) > 20000:
+        raise _ReqError("Parametro keep troppo grande.")
+    return out
+
+
+def _page_spans(src, ocr_res, raw_text):
+    """Mappa offset->pagina del testo `raw_text` (quello prima dello strip) di una
+    sorgente PDF/immagine, riallineata al testo strippato. None per testo semplice.
+    Ricalcola l'estrazione con gli stessi input di _extract (OCR gia' in cache)."""
+    if src is None or src.pdf is None:
+        return None
+    lead = len(raw_text) - len(raw_text.lstrip())
+    page_text = {i: r["text"] for i, r in ((ocr_res or {}).get("pages") or {}).items()}
+    spans = []
+    with fitz.open(stream=src.pdf, filetype="pdf") as doc:
+        pdf_text.collect_readable_text(doc, page_text=page_text, spans=spans)
+    return [(a - lead, b - lead, p) for a, b, p in spans]
+
+
 @app.route("/analyze", methods=["POST"])
 def analyze_route():
     try:
         text, src, ocr_res = _load_text()
-        text = (text or "").strip()
+        raw_text = text or ""
+        text = raw_text.strip()
         if not text:
             raise _no_text_error(ocr_res)
+        keep = _parse_keep(_param("keep"))
+        spans = _page_spans(src, ocr_res, raw_text)
     except _ReqError as e:
         return e.response()
     raw_excl = _param("exclude_tags")
@@ -777,7 +851,7 @@ def analyze_route():
     excl = server_config.parse_tag_list(raw_excl) if raw_excl is not None else default_excl
     keep_map = (server_config.parse_bool(raw_map, default_map)
                 if raw_map is not None else default_map)
-    out = analyze(text, excl, keep_map)
+    out = analyze(text, excl, keep_map, spans=spans, keep=keep)
     out["ocr"] = _ocr_info(ocr_res)
     out["source_kind"] = src.kind if src is not None else "text"
     # Il testo originale torna solo col dizionario attivo (l'UI lo rimette nella casella
@@ -831,9 +905,14 @@ def _build_anonymized_pdf():
     raw_excl = _param("exclude_tags")
     name = src.name if src is not None else ""
 
-    text = (text or "").strip()
+    raw_text = text or ""
+    text = raw_text.strip()
     if not text:
         raise _no_text_error(ocr_res, "anonimizzare")
+    # ripristino per pagina: stesso `keep` e stessa mappa pagine di /analyze, cosi'
+    # PDF e testo anonimizzato derivano dalla STESSA decisione (vale solo per i PDF)
+    keep = _parse_keep(_param("keep"))
+    spans = _page_spans(src, ocr_res, raw_text)
 
     stem = os.path.splitext(_safe_name(name, "documento.pdf"))[0] or "documento"
     out_name = f"{stem}_anonimizzato.pdf"
@@ -841,8 +920,11 @@ def _build_anonymized_pdf():
     excl = (server_config.parse_tag_list(raw_excl) if raw_excl is not None
             else _get_prefs()[0])
     # mapping_enabled=True e' interno: il risultato non esce da questa funzione.
-    res = analyze(text, excl, mapping_enabled=True)
+    res = analyze(text, excl, mapping_enabled=True, spans=spans, keep=keep)
     if not res["mapping"]:
+        if keep and res["occurrences"]:
+            raise _ReqError("Hai lasciato in chiaro tutti i dati: non resta "
+                            "niente da anonimizzare nel PDF.", 422)
         raise _ReqError("Nessuna PII trovata: non c'e' niente da "
                         "anonimizzare in questo documento.", 422)
 
@@ -851,9 +933,12 @@ def _build_anonymized_pdf():
         seals = (server_config.parse_bool(seals, True) if seals is not None
                  else _get_ocr_prefs()[2])
         try:
+            keep_pages = {}
+            for ph, pg in keep:
+                keep_pages.setdefault(pg, set()).add(ph)
             out, report = pdf_export.redact_pdf(
                 src.pdf, res["mapping"], ocr_pages=(ocr_res or {}).get("pages"),
-                redact_seals=seals)
+                redact_seals=seals, keep_pages=keep_pages)
         except pdf_export.PdfError as e:
             raise _ReqError(str(e))
         if report["occurrences"] == 0:
@@ -905,6 +990,7 @@ def pdf_preview_route():
         "residual": len(report.get("residual", [])),
         "skipped": len(report.get("skipped", [])),
         "not_found": len(report.get("not_found", [])),
+        "boxes": report.get("boxes", []),
         "ocr_pages": [i + 1 for i in report.get("ocr_pages", [])],
         "seals": report.get("seals", 0),
     })
