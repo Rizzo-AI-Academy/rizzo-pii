@@ -113,7 +113,16 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   /* ============================ layout ============================ */
   .pane{display:none;flex-direction:column;flex:1}
   .pane.on{display:flex}
-  .workspace{display:grid;grid-template-columns:1fr 1fr;gap:16px;height:max(560px,calc(100vh - 150px))}
+  .workspace{display:grid;grid-template-columns:minmax(0,var(--wl,1fr)) 16px minmax(0,var(--wr,1fr));gap:0;
+             height:max(560px,calc(100vh - 150px))}
+  /* divisorio trascinabile fra "Documento" e "Risultato": si sposta per dare piu' spazio a un lato */
+  .splitter{cursor:col-resize;position:relative;touch-action:none;user-select:none;outline:none}
+  .splitter::before{content:"";position:absolute;left:50%;top:50%;width:4px;height:56px;margin:-28px 0 0 -2px;
+                    border-radius:2px;background:var(--line);transition:background .12s}
+  .splitter:hover::before,.splitter:focus-visible::before,.splitter.drag::before{background:var(--brand)}
+  /* risultato a tutto schermo (overlay): la scheda stessa si ingrandisce, tutto continua a funzionare */
+  .card.big{position:fixed;inset:14px;z-index:60;height:auto!important;min-height:0!important;
+            box-shadow:0 0 0 100vmax rgba(10,8,16,.6),0 10px 40px rgba(0,0,0,.4)}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
         box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:0;min-width:0;
         overflow:hidden;position:relative}
@@ -362,7 +371,8 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     .pill .sep,.pill #ocrPill{display:none}
   }
   @media(max-width:960px){
-    .workspace,.grid2{grid-template-columns:1fr;height:auto}
+    .workspace,.grid2{grid-template-columns:1fr;height:auto;gap:16px}
+    .splitter{display:none}
     .workspace .card,.grid2 .card{height:78vh;min-height:480px}
     .nav{margin-left:0;order:3;width:100%}
     .nav button{flex:1;justify-content:center}
@@ -486,11 +496,15 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
         </div>
       </article>
 
+      <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+           data-i18n-title="split_t" title="Trascina per dare piu' spazio a un lato (doppio clic: meta' e meta')"></div>
+
       <!-- output -->
       <article class="card" id="outCard">
         <div class="hd">
           <h2><span class="step">2</span><span data-i18n="out_title">Risultato</span></h2>
           <div class="right">
+            <button class="ib" id="bigBtn" onclick="toggleBig()" data-i18n-title="big_t" title="Ingrandisci il PDF anonimizzato"><svg class="i" id="bigIco" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <div class="seg">
               <button class="on" id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
               <button id="vText" onclick="setView('text')"><span data-i18n="v_text">Testo</span></button>
@@ -668,6 +682,8 @@ const T = {
   tab1:"Anonimizza", tab2:"Ripristina",
   t_tags:"Tag da anonimizzare", t_settings:"Impostazioni", t_theme:"Tema chiaro / scuro",
   t_pick:"Carica un file", pick:"Carica", t_remove:"Rimuovi il file",
+  split_t:"Trascina per dare più spazio a un lato (doppio clic: metà e metà)",
+  big_t:"Ingrandisci il PDF anonimizzato (Esc per chiudere)", big_close_t:"Chiudi (Esc)",
   in_title:"Documento", out_title:"Risultato",
   src_ph:"Incolla qui il testo dell'atto, del contratto o della sentenza…",
   drop_here:"Rilascia per caricare",
@@ -761,6 +777,8 @@ const T = {
   tab1:"Anonymize", tab2:"Restore",
   t_tags:"Tags to anonymize", t_settings:"Settings", t_theme:"Light / dark theme",
   t_pick:"Upload a file", pick:"Upload", t_remove:"Remove the file",
+  split_t:"Drag to give one side more room (double-click: half and half)",
+  big_t:"Enlarge the anonymized PDF (Esc to close)", big_close_t:"Close (Esc)",
   in_title:"Document", out_title:"Result",
   src_ph:"Paste here the text of the deed, contract or judgment…",
   drop_here:"Drop to upload",
@@ -986,6 +1004,45 @@ function showTab(n){
   $('tab1').classList.toggle('on',n===1);$('tab2').classList.toggle('on',n===2);
   $('pane1').classList.toggle('on',n===1);$('pane2').classList.toggle('on',n===2);
 }
+
+/* ===== divisorio fra "Documento" e "Risultato": si trascina per dare spazio a un lato ===== */
+(function(){
+  const sp=$('splitter'),ws=sp&&sp.parentNode;if(!sp)return;
+  let cur=0.5;
+  const set=(r,save)=>{
+    cur=Math.min(.8,Math.max(.2,r));
+    // fr sommano a 2: con somma < 1 le colonne non occuperebbero tutto lo spazio libero
+    ws.style.setProperty('--wl',(cur*2)+'fr');ws.style.setProperty('--wr',((1-cur)*2)+'fr');
+    if(save){try{localStorage.setItem('pii_split',String(cur));}catch(e){}}
+  };
+  try{const s=parseFloat(localStorage.getItem('pii_split'));if(s>0)set(s);}catch(e){}
+  sp.onpointerdown=e=>{
+    e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add('drag');
+    const mv=ev=>{const b=ws.getBoundingClientRect();set((ev.clientX-b.left-8)/(b.width-16),false);};
+    const up=()=>{sp.classList.remove('drag');set(cur,true);
+      sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up);};
+    sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
+  };
+  sp.ondblclick=()=>{cur=.5;ws.style.removeProperty('--wl');ws.style.removeProperty('--wr');
+    try{localStorage.removeItem('pii_split');}catch(e){}};
+  sp.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();set(cur+(e.key==='ArrowLeft'?-.03:.03),true);}};
+})();
+
+/* ===== risultato a tutto schermo: la scheda stessa diventa un overlay (caselle, barra e
+   pulsanti restano quelli di sempre) ===== */
+function toggleBig(force){
+  const c=$('outCard'),on=force===undefined?!c.classList.contains('big'):force;
+  if(on&&VIEW!=='pdf'){setView('pdf');if(VIEW!=='pdf')return;}   // senza risultato setView avvisa e resta com'e'
+  c.classList.toggle('big',on);
+  document.body.style.overflow=on?'hidden':'';
+  $('bigBtn').title=tt(on?'big_close_t':'big_t');
+  $('bigIco').innerHTML=on?'<path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/>'
+    :'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if($('outCard').classList.contains('big'))toggleBig(false);
+});
 
 /* ================== documento caricato (colonna sinistra) ==================
    PDF e immagini vanno a /preview: il server li tiene in memoria (le immagini
