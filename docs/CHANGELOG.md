@@ -5,6 +5,26 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-03 — PDF censurato: valori rimasti in chiaro in giallo e aree coperte a mano (`app.py`, `pdf_export.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia al ripristino per pagina
+(voce qui sotto). Un valore che il modello o l'OCR non hanno riconosciuto restava leggibile e non
+c'era modo di coprirlo dal PDF; ora c'è.
+
+- **Giallo.** `redact_pdf` restituisce in `report["warn"]` dove sono finiti i valori residui o
+  saltati (quelli dell'avviso "N valori sono rimasti in chiaro"); l'UI li evidenzia in giallo e un
+  clic li copre.
+- **Aree a mano.** Trascinando su testo non coperto, `POST /pdf/area` risolve cosa c'è sotto
+  (parola intera, o niente: logo, immagine, testo non letto dall'OCR) e propone di coprirlo.
+  Parametro `manual` di `/analyze` e `/pdf` (opzionale: senza, comportamento invariato); etichetta
+  `MANUAL`, segnaposto `[MANUAL_n]` nel dizionario o `[AREA]` per un'area senza testo (non
+  ripristinabile). Vale per **una** occorrenza, non per tutte le uguali. Sulle pagine scansionate
+  l'area si dipinge sui pixel.
+- **Maiusc+trascina** copre solo l'area disegnata anche se tocca un riquadro vicino.
+  **Indietro/Avanti** valgono anche per le aree a mano.
+- **Test.** `tests/test_aree_manuali.py` (modello finto, come `test_keep_per_pagina.py`). Le prove
+  su scansione richiedono PyMuPDF >= 1.24 (`remove_rotation`).
+
 ## 2026-12-03 — PDF censurato: ripristino per pagina (`app.py`, `pdf_export.py`, `pdf_text.py`, `ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Nel "PDF censurato" un falso positivo

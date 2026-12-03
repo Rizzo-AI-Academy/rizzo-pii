@@ -140,6 +140,18 @@ modelli in `models/<versione>/`, artefatti dei run in `experiments/<run>/`, doc 
   `APPLIED` (ultima selezione applicata col bottone "Applica"), cosi' tutte le uscite coincidono;
   copia/download sono bloccati finche' ci sono modifiche non applicate. Test: `tests/test_keep_per_pagina.py`
   (modello finto: bastano flask, pymupdf, numpy; in CI gira nel job `unittest-app`).
+- **Aree a mano e valori in chiaro (PDF)** — (1) `redact_pdf` ritorna `report["warn"]` = dove, nell'output,
+  restano leggibili i valori dell'avviso "rimasti in chiaro" (`residual` + `skipped`, i troppo corti):
+  l'UI li evidenzia in giallo (`.kw`); un clic li copre. (2) Trascinando su testo NON coperto l'UI chiama
+  `POST /pdf/area` (`resolve_area`: parola intera sotto il rettangolo + n. d'ordine `k` dell'occorrenza
+  nella pagina, o `empty`) e chiede conferma. Param **`manual`** (JSON `[{id,p,v,k,r,ph?}]`) di `/analyze` e
+  `/pdf/preview`: `analyze(manual=)` crea entita' `MANUAL` (`[MANUAL_n]`, sorgente "manuale", vince sul
+  modello; se tocca un dato riconosciuto si prende l'unione) sulla k-esima occorrenza di `v` nella pagina;
+  `redact_pdf(covers=)` copre SOLO quella zona (testo: `loose_pattern` + k; area senza testo o giallo:
+  rettangolo; scansioni: sui pixel). I `[MANUAL_n]` NON vanno in `mapping` passato a `redact_pdf` (si
+  cercherebbero in tutto il PDF). Stato UI: `MAN`/`APPMAN`, nella stessa cronologia Indietro/Avanti di `KEEP`.
+  Maiusc+trascina = copre solo l'area disegnata (senza, un trascinamento che tocca un riquadro prende i
+  riquadri). Test: `tests/test_aree_manuali.py` (le prove su scansione servono PyMuPDF >= 1.24).
 - **Preferenze di anonimizzazione** → `prefs.json` nella config dir (`EXCLUDED_TAGS`,
   `MAPPING_ENABLED`, `OCR_MODE`, `OCR_PRESET`, `OCR_REDACT_SEALS`; env `PII_OCR`, `PII_OCR_PRESET`). File **separato da `config.json`** perché Tauri riscrive quest'ultimo per
   intero quando si cambia porta dallo splash. Precedenza: campo nella richiesta > CLI > env > file.
