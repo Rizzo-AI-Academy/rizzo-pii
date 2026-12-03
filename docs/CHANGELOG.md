@@ -5,6 +5,18 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-03 — Divisorio trascinabile e Risultato a tutto schermo (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia, nessun cambio al
+server né ai formati: con un PDF di molte pagine la scheda "Risultato" era troppo stretta per
+leggere i riquadri.
+
+- **Divisorio** fra Documento e Risultato (`#splitter`): si trascina, si muove con le frecce
+  sinistra/destra, doppio clic = metà e metà. La proporzione (20%–80%) resta fra una sessione e
+  l'altra in `localStorage`. Sotto i 960 px di larghezza le schede si impilano e il divisorio sparisce.
+- **Tutto schermo**: il pulsante in alto a destra della scheda Risultato la porta a tutto schermo
+  (`.card.big`); si chiude con Esc o con lo stesso pulsante. Senza un risultato da mostrare non fa niente.
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
