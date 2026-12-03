@@ -157,6 +157,8 @@ modelli in `models/<versione>/`, artefatti dei run in `experiments/<run>/`, doc 
   intero quando si cambia porta dallo splash. Precedenza: campo nella richiesta > CLI > env > file.
 - **UI**: divisorio trascinabile fra Documento e Risultato (`#splitter`, `--wl/--wr`, salvato in
   localStorage), pulsante per aprire il Risultato a tutto schermo (`.card.big`, Esc chiude).
+- **Guida rapida**: pulsante `?` (`#helpBtn`) accanto alle Impostazioni: legenda dei colori del PDF
+  censurato e scorciatoie; testi in `T.it.help` / `T.en.help` (aggiornarli se cambiano colori o gesti).
 - **Tag disattivabili**: i tag deselezionati vengono rilevati ma **non** sostituiti (restano in
   chiaro) — serve a confrontare gli importi o a tenere età/sesso in un caso clinico. Env
   `PII_EXCLUDE_TAGS`, campo `exclude_tags`. UI: icona 🏷️ nell'header → legenda dei 23 tag con

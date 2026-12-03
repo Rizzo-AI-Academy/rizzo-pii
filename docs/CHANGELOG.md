@@ -5,6 +5,15 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-03 — Guida rapida: legenda dei colori e scorciatoie (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia. Il pulsante `?`
+accanto alle Impostazioni apre una guida (IT/EN) che spiega come si usa il programma: i passi,
+la legenda dei colori del PDF censurato (viola pieno, giallo, verde tratteggiato, viola
+tratteggiato, selezione), le etichette `[TIPO_n]`, `[MANUAL_n]`, `[AREA]`, i gesti del mouse
+(clic, trascina, Maiusc+trascina, Ctrl+rotella) e le scorciatoie da tastiera. I testi stanno in
+`T.it.help` / `T.en.help`.
+
 ## 2026-12-03 — PDF censurato: valori rimasti in chiaro in giallo e aree coperte a mano (`app.py`, `pdf_export.py`, `ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia al ripristino per pagina
