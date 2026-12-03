@@ -41,7 +41,8 @@ Endpoint HTTP:
   GET  /doc/<id>/file.pdf       download del documento tenuto in memoria
   GET  /settings  legenda dei tag, tag esclusi, dizionario reversibile, opzioni OCR
   POST /settings  {"excluded_tags": [...], "mapping_enabled": bool, "ocr_mode": ...,
-                  "ocr_preset": ..., "ocr_redact_seals": bool} -> salva in prefs.json
+                  "ocr_preset": ..., "ocr_redact_seals": bool, "save_dir": "..."}
+                  -> salva in prefs.json
                   (/tags e' un alias storico degli stessi due endpoint)
   GET  /config, POST /config, GET /port-check   host/porta del server
 
@@ -66,6 +67,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 from flask import Flask, Response, jsonify, request, send_from_directory
 
+import folder_picker
 import ocr
 import pdf_export
 import pdf_text
@@ -1095,6 +1097,72 @@ def doc_file(doc_id):
     return resp
 
 
+_SAVE_LOCK = threading.Lock()
+
+
+def _unique_path(folder, name):
+    """Percorso libero in `folder`: "x.pdf", poi "x (1).pdf", "x (2).pdf"... Non sovrascrive
+    mai un file che c'e' gia'."""
+    stem, ext = os.path.splitext(name)
+    for i in range(0, 1000):
+        p = Path(folder) / (name if i == 0 else f"{stem} ({i}){ext}")
+        if not p.exists():
+            return p
+    raise OSError("Troppi file con lo stesso nome nella cartella.")
+
+
+@app.route("/doc/<doc_id>/save", methods=["POST"])
+def doc_save(doc_id):
+    """Salva il PDF anonimizzato nella cartella scelta nelle Impostazioni (`save_dir`).
+    Il percorso NON arriva dalla richiesta: solo da prefs.json. Chiede application/json
+    (una pagina di un altro sito non puo' mandarla senza il permesso del server) e non
+    sovrascrive mai un file esistente. 409 se non c'e' nessuna cartella impostata (l'UI
+    allora scarica come prima), 400 se la cartella non e' piu' scrivibile."""
+    if not request.is_json:
+        return jsonify({"error": "Serve application/json."}), 415
+    d = _get_doc(doc_id)
+    if d is None or d.get("role") != "output":
+        return jsonify({"error": "Documento non piu' disponibile."}), 404
+    folder = server_config.load_prefs()["save_dir"]
+    if not folder:
+        return jsonify({"error": "Nessuna cartella di salvataggio impostata."}), 409
+    ok, why = server_config.check_save_dir(folder)
+    if not ok:
+        return jsonify({"error": f"Cartella di salvataggio non utilizzabile: {why}"}), 400
+    # Una richiesta ripetuta per lo stesso documento (il browser rinvia una POST se la
+    # connessione cade, o doppio clic) non deve creare "nome (1).pdf": se il file che
+    # abbiamo scritto prima c'e' ancora nella stessa cartella, lo si riconferma.
+    with _SAVE_LOCK:
+        prev = d.get("saved_path")
+        if prev and Path(prev).parent == Path(folder) and Path(prev).is_file():
+            target = Path(prev)
+        else:
+            try:
+                target = _unique_path(folder, d["name"])
+                with open(target, "xb") as f:      # "x": fallisce se nel frattempo esiste
+                    f.write(d["pdf"])
+            except OSError as e:
+                return jsonify({"error": f"Salvataggio non riuscito: {e}"}), 400
+            d["saved_path"] = str(target)
+    return jsonify({"ok": True, "path": str(target), "folder": str(target.parent),
+                    "filename": target.name})
+
+
+@app.route("/pick-folder", methods=["POST"])
+def pick_folder_route():
+    """Apre la finestra di scelta cartella del sistema (solo sulla macchina del server)
+    e ritorna {"path": "..."} ("" se l'utente annulla). 501 se non c'e' una finestra."""
+    if not request.is_json:
+        return jsonify({"error": "Serve application/json."}), 415
+    if not folder_picker.available():
+        return jsonify({"error": "Su questo computer non posso aprire la finestra di scelta "
+                                 "cartella: scrivi il percorso a mano."}), 501
+    try:
+        return jsonify({"path": folder_picker.pick_folder()})
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 500
+
+
 # --------------------------------------------------------------------------- #
 # Impostazioni: legenda dei tag, tag esclusi, dizionario reversibile on/off
 # (/tags resta come alias storico dello stesso endpoint)
@@ -1111,6 +1179,9 @@ def settings_get():
         "ocr_mode": o_mode,
         "ocr_preset": o_preset,
         "ocr_redact_seals": o_seals,
+        "save_dir": server_config.load_prefs()["save_dir"],
+        "default_save_dir": str(Path.home() / "Downloads"),
+        "can_browse": folder_picker.available(),
         "ocr": ocr.status(),
         "config_path": str(server_config.prefs_path()),
         "env_override": "PII_EXCLUDE_TAGS" in os.environ or "PII_MAPPING" in os.environ,
@@ -1135,12 +1206,19 @@ def settings_post():
         return jsonify({"error": "ocr_mode: usa auto, force oppure off."}), 400
     if o_preset is not None and str(o_preset).lower() not in server_config.OCR_PRESETS:
         return jsonify({"error": "ocr_preset: usa fast, balanced oppure accurate."}), 400
-    if all(v is None for v in (tags, mapping, o_mode, o_preset, o_seals)):
-        return jsonify({"error": "Niente da salvare: passa excluded_tags, mapping_enabled "
-                                 "o un'opzione ocr_*."}), 400
+    save_dir = data.get("save_dir")
+    if save_dir is not None:
+        save_dir = server_config.parse_save_dir(save_dir)
+        if save_dir:                           # "" = torna al download del browser
+            ok, why = server_config.check_save_dir(save_dir)
+            if not ok:
+                return jsonify({"error": why}), 400
+    if all(v is None for v in (tags, mapping, o_mode, o_preset, o_seals, save_dir)):
+        return jsonify({"error": "Niente da salvare: passa excluded_tags, mapping_enabled, "
+                                 "save_dir o un'opzione ocr_*."}), 400
     saved = server_config.save_prefs(excluded_tags=tags, mapping_enabled=mapping,
                                      ocr_mode=o_mode, ocr_preset=o_preset,
-                                     ocr_redact_seals=o_seals)
+                                     ocr_redact_seals=o_seals, save_dir=save_dir)
     with _PREFS_LOCK:
         EXCLUDED_TAGS = saved["excluded_tags"]
         MAPPING_ENABLED = saved["mapping_enabled"]
@@ -1149,7 +1227,8 @@ def settings_post():
         OCR_REDACT_SEALS = saved["ocr_redact_seals"]
     return jsonify({"ok": True, "excluded_tags": EXCLUDED_TAGS,
                     "mapping_enabled": MAPPING_ENABLED, "ocr_mode": OCR_MODE,
-                    "ocr_preset": OCR_PRESET, "ocr_redact_seals": OCR_REDACT_SEALS})
+                    "ocr_preset": OCR_PRESET, "ocr_redact_seals": OCR_REDACT_SEALS,
+                    "save_dir": saved["save_dir"]})
 
 
 # --------------------------------------------------------------------------- #
