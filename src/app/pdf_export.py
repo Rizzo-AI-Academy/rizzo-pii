@@ -170,8 +170,13 @@ def _value_pattern(value):
 
 def _match_rects(boxes, m):
     """Bbox dei caratteri del match, uniti per riga (overlap verticale)."""
+    return _span_rects(boxes, m.start(), m.end())
+
+
+def _span_rects(boxes, a, z):
+    """Come _match_rects, per l'intervallo di caratteri [a, z)."""
     rects, cur = [], None
-    for i in range(m.start(), m.end()):
+    for i in range(a, z):
         b = boxes[i]
         if b is None or b.is_empty:
             continue
@@ -185,6 +190,114 @@ def _match_rects(boxes, m):
     if cur is not None and not cur.is_empty:
         rects.append(cur)
     return rects
+
+
+# --------------------------------------------------------------------------- #
+# Aree scelte a mano dall'utente (rettangolo trascinato sul PDF)
+# --------------------------------------------------------------------------- #
+MAX_MANUAL_LEN = 500       # un'area piu' lunga non e' un dato: e' mezza pagina
+
+
+def loose_pattern(value):
+    """Pattern per un valore scelto A MANO o un frammento corto: stessi caratteri,
+    spazi flessibili, confine di parola solo dove il bordo e' alfanumerico. NIENTE
+    sillabazione e niente soglia di lunghezza (a differenza di _value_pattern): serve a
+    trovare ESATTAMENTE l'occorrenza che l'utente ha indicato, non a cercare il valore
+    in tutto il documento. Lo usano sia app.analyze sia redact_pdf: stesso testo -> stesso
+    numero d'ordine dell'occorrenza."""
+    toks = [t for t in re.split(r"\s+", (value or "").strip()) if t]
+    if not toks:
+        return None
+    body = r"\s+".join(re.escape(t) for t in toks)
+    left = r"(?<!\w)" if re.match(r"\w", toks[0]) else ""
+    right = r"(?!\w)" if re.search(r"\w$", toks[-1]) else ""
+    return re.compile(left + body + right, re.IGNORECASE)
+
+
+def _wordch(ch):
+    return ch.isalnum() or ch == "_"
+
+
+def area_selection(text, boxes, rect, min_frac=0.4):
+    """Testo dentro `rect` (stesse coordinate di `boxes`): i caratteri coperti per almeno
+    `min_frac`, estesi a parole intere. Ritorna (valore, k, inizio, fine) con k = numero
+    d'ordine di quell'occorrenza fra quelle dello stesso valore nella pagina (0-based),
+    oppure None se sotto il rettangolo non c'e' testo."""
+    hit = []
+    for i, b in enumerate(boxes):
+        if b is None or b.is_empty:
+            continue
+        inter = fitz.Rect(b)
+        inter.intersect(rect)
+        if not inter.is_empty and inter.get_area() >= min_frac * b.get_area():
+            hit.append(i)
+    if not hit:
+        return None
+    a, z = hit[0], hit[-1] + 1
+    while a > 0 and _wordch(text[a - 1]) and _wordch(text[a]):
+        a -= 1
+    while z < len(text) and _wordch(text[z]) and _wordch(text[z - 1]):
+        z += 1
+    while a < z and text[a].isspace():
+        a += 1
+    while z > a and text[z - 1].isspace():
+        z -= 1
+    if a >= z:
+        return None
+    value = re.sub(r"\s+", " ", text[a:z]).strip()
+    if not value or len(value) > MAX_MANUAL_LEN:
+        return None
+    starts = [m.start() for m in loose_pattern(value).finditer(text)]
+    k = min(range(len(starts)), key=lambda i: abs(starts[i] - a)) if starts else 0
+    return value, k, a, z
+
+
+def resolve_area(pdf_bytes, pno, rect, ocr_page=None):
+    """Cosa c'e' sotto un rettangolo disegnato dall'utente sulla pagina `pno`.
+    `rect` e' in punti della pagina COME VISTA (quella dell'anteprima). Ritorna
+    {"empty": bool, "v": testo, "k": numero d'ordine, "r": [x0, y0, x1, y1] come vista}.
+    Se sotto non c'e' testo (l'OCR non l'ha letto, o e' un'immagine) "empty" e' True e
+    "r" e' il rettangolo stesso: verra' coperto cosi' com'e'."""
+    try:
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    except Exception:
+        raise PdfError("File PDF non valido o danneggiato.")
+    with doc:
+        if not 0 <= pno < len(doc):
+            raise PdfError("Pagina inesistente.")
+        page = doc[pno]
+        view = (fitz.Rect(rect).normalize() & page.rect)
+        if view.is_empty:
+            raise PdfError("Area fuori dalla pagina.")
+        if ocr_page is not None:           # coordinate OCR = pagina come vista
+            text, boxes = _ocr_char_index(ocr_page)
+            back = None
+            sel = area_selection(text, boxes, view)
+        else:                              # layer di testo: coordinate "dritte"
+            text, boxes = _page_char_index(page)
+            back = page.rotation_matrix if page.rotation else None
+            r = (view * page.derotation_matrix).normalize() if back else view
+            sel = area_selection(text, boxes, r)
+        if sel is None:
+            return {"empty": True, "v": "", "k": 0,
+                    "r": [round(c, 1) for c in (view.x0, view.y0, view.x1, view.y1)]}
+        value, k, a, z = sel
+        rects = _span_rects(boxes, a, z)
+        union = fitz.Rect(rects[0])
+        for q in rects[1:]:
+            union |= q
+        if back:
+            union = (union * back).normalize()
+        return {"empty": False, "v": value, "k": k,
+                "r": [round(c, 1) for c in (union.x0, union.y0, union.x1, union.y1)]}
+
+
+def _occurrence_rects(text, boxes, value, k):
+    """Rettangoli (uno per riga) della k-esima occorrenza di `value` nell'indice di
+    pagina; [] se non c'e' (il testo e' cambiato o l'OCR ha letto altro)."""
+    pat = loose_pattern(value)
+    ms = list(pat.finditer(text)) if pat else []
+    return _match_rects(boxes, ms[k]) if 0 <= k < len(ms) else []
 
 
 def _too_noisy(value):
@@ -341,6 +454,59 @@ def _verify_residuals(pdf_bytes, items):
     return residual
 
 
+MAX_WARN_BOXES = 400
+
+
+def _warn_boxes(out, items, skipped, residual, keep_pages, ocr_pages, painted):
+    """Dove, nell'OUTPUT, sono ancora leggibili i valori che l'avviso "rimasti in chiaro"
+    conta: i `residual` (cercati ma non tolti) e gli `skipped` (troppo corti per essere
+    cercati in sicurezza). Serve all'UI per evidenziarli in giallo: sta all'utente
+    decidere se coprirli. Ritorna [{"p", "ph", "r": [x0, y0, x1, y1] come visti}]."""
+    sk, rs = set(skipped), set(residual)
+    want = {}
+    for ph, val in items:
+        if ph in rs:
+            pat = _value_pattern(val)
+        elif ph in sk:
+            pat = loose_pattern(val)
+        else:
+            continue
+        if pat:
+            want[ph] = pat
+    if not want:
+        return []
+    found = []
+    with fitz.open(stream=out, filetype="pdf") as doc:
+        for pno, page in enumerate(doc):
+            here = keep_pages.get(pno, set())
+            if pno in ocr_pages:            # output = immagine gia' coperta: si cerca nel testo OCR
+                text, boxes = _ocr_char_index(ocr_pages[pno])
+                taken, rotated = list(painted.get(pno, ())), False
+            else:
+                text, boxes = _page_char_index(page)
+                taken, rotated = [], True
+            if not text.strip():
+                continue
+            seen = []
+            for ph, pat in want.items():
+                if ph in here:              # lasciato in chiaro di proposito
+                    continue
+                for m in pat.finditer(text):
+                    for r in _match_rects(boxes, m):
+                        if _covered(r, taken) or _covered(r, seen):
+                            continue
+                        seen.append(fitz.Rect(r))
+                        rr = fitz.Rect(r)
+                        if rotated and page.rotation:
+                            rr = (rr * page.rotation_matrix).normalize()
+                        found.append({"p": pno, "ph": ph,
+                                      "r": [round(rr.x0, 1), round(rr.y0, 1),
+                                            round(rr.x1, 1), round(rr.y1, 1)]})
+                        if len(found) >= MAX_WARN_BOXES:
+                            return found
+    return found
+
+
 # --------------------------------------------------------------------------- #
 # API pubblica
 # --------------------------------------------------------------------------- #
@@ -405,28 +571,58 @@ def _pad(rect, page_rect):
     return r & page_rect
 
 
-def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals):
+def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals,
+                         keep=(), boxes_out=None, covers=()):
     """Redazione sui pixel di una pagina letta con l'OCR. Ritorna
-    ({placeholder: occorrenze}, n_timbri)."""
+    ({placeholder: occorrenze}, n_timbri).
+    keep: placeholder da lasciare IN CHIARO in questa pagina. boxes_out: lista che
+    riceve (rect, placeholder, in_chiaro, id_area_manuale | None) per l'UI (caselle
+    cliccabili). covers: aree scelte a mano (vedi redact_pdf)."""
     import numpy as np
 
     page.remove_rotation()      # coordinate OCR = pagina com'e' vista (ocr.py)
     prect = page.rect
     text, boxes = _ocr_char_index(ocr_page)
-    hits, taken, labels = {}, [], []
+    hits, taken, labels, ghosts = {}, [], [], []   # ghosts: caselle in chiaro (non dipinte)
     if text.strip():
         for ph, _val, pat in usable:
             for m in pat.finditer(text):
                 placed = False
                 for r in _match_rects(boxes, m):
                     r = _pad(r, prect)
-                    if r.is_empty or _covered(r, taken):
+                    if r.is_empty or _covered(r, taken + ghosts):
+                        continue
+                    if ph in keep:                 # in chiaro: nessun pixel toccato
+                        ghosts.append(r)
+                        if boxes_out is not None:
+                            boxes_out.append((fitz.Rect(r), ph, True, None))
                         continue
                     taken.append(r)
                     labels.append((r, ph))
+                    if boxes_out is not None:
+                        boxes_out.append((fitz.Rect(r), ph, False, None))
                     placed = True
                 if placed:
                     hits[ph] = hits.get(ph, 0) + 1
+    for c in covers:                               # aree scelte a mano dall'utente
+        lab = c["label"]
+        if c.get("v"):
+            rs = [_pad(r, prect) for r in _occurrence_rects(text, boxes, c["v"], c.get("k", 0))]
+        else:
+            rs = [fitz.Rect(c["r"]) & prect]
+        for r in rs:
+            if r.is_empty:
+                continue
+            if lab in keep:
+                ghosts.append(r)
+                if boxes_out is not None:
+                    boxes_out.append((fitz.Rect(r), lab, True, c["id"]))
+                continue
+            if boxes_out is not None:
+                boxes_out.append((fitz.Rect(r), lab, False, c["id"]))
+            if not _covered(r, taken):
+                taken.append(r)
+                labels.append((r, lab))
     n_seals = 0
     if redact_seals:
         for b in ocr_page.get("seals") or ():
@@ -473,15 +669,27 @@ def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals)
 
 
 def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
-               ocr_pages=None, redact_seals=True):
+               ocr_pages=None, redact_seals=True, keep_pages=None, covers=None):
     """PDF originale -> PDF con redazione vera + placeholder al posto delle PII.
+
+    covers: aree scelte a mano dall'utente, [{"id", "p" (pagina 0-based), "label"
+        (placeholder), e UNO fra "v"+"k" = k-esima occorrenza di quel testo nella pagina
+        | "r" = rettangolo come visto}]. Si coprono SOLO quelle (non il valore in tutto
+        il documento). Come per le altre redazioni, se (label, pagina) e' in keep_pages
+        la zona resta in chiaro.
 
     mapping: {"[FULLNAME_1]": "Mario Rossi", ...} (il dizionario di analyze()).
     ocr_pages: {indice pagina: risultato di ocr.ocr_page} per le pagine lette con
         l'OCR (scansioni). Su quelle la redazione avviene sui PIXEL e la pagina
         esce come immagine coperta + placeholder (vedi _redact_scanned_page).
     redact_seals: sulle pagine OCR copre anche i timbri trovati dal layout.
+    keep_pages: {pagina 0-based: {placeholder}} = valori da lasciare IN CHIARO in
+        QUELLA pagina (le altre pagine restano redatte). E' lo stesso `keep` passato
+        ad app.analyze: PDF e testo anonimizzato restano allineati.
     Ritorna (bytes, report) con report = {
+        "boxes":          caselle per l'UI: [{"p": pagina, "ph": placeholder,
+                          "r": [x0, y0, x1, y1] in punti della pagina COME RENDERIZZATA,
+                          "clear": True se lasciata in chiaro}],
         "occurrences":    occorrenze redatte nel testo di pagina,
         "by_placeholder": {placeholder: n_occorrenze},
         "not_found":      placeholder cercati ma senza occorrenze di pagina,
@@ -497,11 +705,16 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     }
     """
     ocr_pages = ocr_pages or {}
-    if not isinstance(mapping, dict) or not mapping:
+    keep_pages = {int(p): set(v) for p, v in (keep_pages or {}).items()}
+    kept_any = set().union(*keep_pages.values()) if keep_pages else set()
+    covers_by_page = {}
+    for c in covers or ():
+        covers_by_page.setdefault(int(c["p"]), []).append(c)
+    if not covers_by_page and (not isinstance(mapping, dict) or not mapping):
         raise PdfError("Dizionario vuoto: anonimizza prima il documento.")
-    items = [(ph, v) for ph, v in mapping.items()
+    items = [(ph, v) for ph, v in (mapping or {}).items()
              if isinstance(ph, str) and isinstance(v, str) and v.strip()]
-    if not items:
+    if not items and not covers_by_page:
         raise PdfError("Dizionario non valido.")
 
     try:
@@ -531,21 +744,44 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     patterns = [(pat, ph) for ph, _, pat in usable]   # per annot/widget/TOC
     total = n_annots = n_widgets = n_seals = 0
     raster_pages = []
+    ui_boxes = []
+    painted = {}                       # pagina OCR -> rettangoli coperti (per i valori in chiaro)
+
+    def _ui_box(pno, page, r, ph, clear, rotated=True, mid=None):
+        rr = fitz.Rect(r)
+        if rotated and page.rotation:          # coordinate come renderizzate
+            rr = (rr * page.rotation_matrix).normalize()
+        box = {"p": pno, "ph": ph, "clear": clear,
+               "r": [round(rr.x0, 1), round(rr.y0, 1),
+                     round(rr.x1, 1), round(rr.y1, 1)]}
+        if mid:                                # area scelta a mano: l'UI la toglie per id
+            box["m"] = mid
+        ui_boxes.append(box)
 
     for pno, page in enumerate(doc):
+        here = keep_pages.get(pno, set())            # in chiaro in questa pagina
+        patterns_p = [(pat, ph) for pat, ph in patterns if ph not in here]
         if pno in ocr_pages:
+            page_boxes = []
             hits, seals = _redact_scanned_page(page, ocr_pages[pno], usable,
-                                               fill, text_color, redact_seals)
+                                               fill, text_color, redact_seals,
+                                               keep=here, boxes_out=page_boxes,
+                                               covers=covers_by_page.get(pno, ()))
+            for r, ph, clear, mid in page_boxes:     # dopo remove_rotation: gia' "come viste"
+                _ui_box(pno, page, r, ph, clear, rotated=False, mid=mid)
+                if mid and not clear:
+                    total += 1
+            painted[pno] = [fitz.Rect(r) for r, _ph, clear, _m in page_boxes if not clear]
             for ph, n in hits.items():
                 by_ph[ph] += n
                 total += n
             n_seals += seals
             raster_pages.append(pno)
-            n_annots += _scrub_annots(page, patterns)
-            n_widgets += _scrub_widgets(page, patterns)
+            n_annots += _scrub_annots(page, patterns_p)
+            n_widgets += _scrub_widgets(page, patterns_p)
             continue
         text, boxes = _page_char_index(page)
-        taken = []
+        taken, redacted_here = [], False
         if text.strip():
             for ph, val, pat in usable:
                 for m in pat.finditer(text):
@@ -554,6 +790,12 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
                     for r in rects:
                         if _covered(r, taken):
                             continue
+                        if ph in here:               # lasciato in chiaro in questa pagina
+                            taken.append(fitz.Rect(r))   # niente doppioni piu' corti sopra
+                            _ui_box(pno, page, r, ph, True)
+                            continue
+                        _ui_box(pno, page, r, ph, False)
+                        redacted_here = True
                         fs = 0 if labeled else _fit_fontsize(ph, r)
                         _add_redact_annot(page, r, ph if fs else None,
                                           fs or 6, fill, text_color)
@@ -563,11 +805,30 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
                     if placed_any:
                         by_ph[ph] += 1
                         total += 1
-        if taken:
+        for c in covers_by_page.get(pno, ()):        # aree scelte a mano dall'utente
+            lab = c["label"]
+            if c.get("v"):
+                rects = _occurrence_rects(text, boxes, c["v"], c.get("k", 0))
+            else:                                    # rettangolo "come visto" -> coordinate dritte
+                prect = (page.rect * page.derotation_matrix).normalize()
+                rr = ((fitz.Rect(c["r"]) * page.derotation_matrix).normalize() & prect)
+                rects = [] if rr.is_empty else [rr]
+            for r in rects:
+                if lab in here:                      # lasciata in chiaro in questa pagina
+                    _ui_box(pno, page, r, lab, True, mid=c["id"])
+                    continue
+                _ui_box(pno, page, r, lab, False, mid=c["id"])
+                if not _covered(r, taken):
+                    fs = _fit_fontsize(lab, r)
+                    _add_redact_annot(page, r, lab if fs else None, fs or 6, fill, text_color)
+                    taken.append(fitz.Rect(r))
+                    redacted_here = True
+                total += 1
+        if redacted_here:
             page.apply_redactions()   # rimozione VERA dal content stream
         # dopo le redazioni: annotazioni e campi modulo non sono content stream
-        n_annots += _scrub_annots(page, patterns)
-        n_widgets += _scrub_widgets(page, patterns)
+        n_annots += _scrub_annots(page, patterns_p)
+        n_widgets += _scrub_widgets(page, patterns_p)
 
     n_toc = _scrub_toc(doc, patterns)
     n_emb = _strip_embedded(doc)
@@ -575,13 +836,18 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     out = doc.tobytes(garbage=3, deflate=True)
     doc.close()
 
-    checked = [(ph, v) for ph, v in items if ph in by_ph]
+    # un valore lasciato in chiaro in QUALCHE pagina e' leggibile di proposito: non e' un
+    # residuo (le altre sue pagine restano redatte, il controllo le esclude per intero)
+    checked = [(ph, v) for ph, v in items if ph in by_ph and ph not in kept_any]
+    residual = _verify_residuals(out, checked)
     return out, {
+        "boxes": ui_boxes,
+        "warn": _warn_boxes(out, items, skipped, residual, keep_pages, ocr_pages, painted),
         "occurrences": total,
         "by_placeholder": by_ph,
-        "not_found": [ph for ph, n in by_ph.items() if n == 0],
+        "not_found": [ph for ph, n in by_ph.items() if n == 0 and ph not in kept_any],
         "skipped": skipped,
-        "residual": _verify_residuals(out, checked),
+        "residual": residual,
         "annots": n_annots,
         "widgets": n_widgets,
         "toc": n_toc,
