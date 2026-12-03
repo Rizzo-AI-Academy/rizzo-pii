@@ -129,6 +129,17 @@ modelli in `models/<versione>/`, artefatti dei run in `experiments/<run>/`, doc 
   `{doc_id, n_pages, residual, skipped}`: l'anteprima a destra e il bottone "Scarica PDF" usano
   **la stessa copia**, quindi guardare il PDF e poi scaricarlo costa **una sola** anonimizzazione
   (il download passa da `/doc/<id>/file.pdf`). `/pdf` resta invariato per chi usa l'API.
+- **Ripristino per pagina (PDF)** — nella vista "PDF censurato" ogni riquadro viola e' cliccabile
+  (clic, o trascina un rettangolo su un'area libera) e c'e' una lista "pagina per pagina" nella
+  card del dizionario: un dato torna in chiaro **solo in quella pagina**. Unita' = coppia
+  `(placeholder, pagina 0-based)`; param **`keep`** (JSON `[[ph, pagina], ...]`) di `/analyze` e
+  `/pdf/preview`. `analyze(spans=, keep=)` (spans da `pdf_text.collect_readable_text(spans=)`)
+  tiene la numerazione dei placeholder stabile, scrive in chiaro le entita' ripristinate e toglie
+  dal dizionario solo i placeholder non piu' usati; `redact_pdf(keep_pages=)` salta quei valori in
+  quelle pagine e ritorna `boxes` per l'UI. L'UI genera analisi, testo, dizionario e PDF sempre da
+  `APPLIED` (ultima selezione applicata col bottone "Applica"), cosi' tutte le uscite coincidono;
+  copia/download sono bloccati finche' ci sono modifiche non applicate. Test: `tests/test_keep_per_pagina.py`
+  (modello finto: bastano flask, pymupdf, numpy; in CI gira nel job `unittest-app`).
 - **Preferenze di anonimizzazione** → `prefs.json` nella config dir (`EXCLUDED_TAGS`,
   `MAPPING_ENABLED`, `OCR_MODE`, `OCR_PRESET`, `OCR_REDACT_SEALS`; env `PII_OCR`, `PII_OCR_PRESET`). File **separato da `config.json`** perché Tauri riscrive quest'ultimo per
   intero quando si cambia porta dallo splash. Precedenza: campo nella richiesta > CLI > env > file.

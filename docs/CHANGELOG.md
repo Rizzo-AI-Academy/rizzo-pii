@@ -5,6 +5,28 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-03 — PDF censurato: ripristino per pagina (`app.py`, `pdf_export.py`, `pdf_text.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Nel "PDF censurato" un falso positivo
+(un CAP, un numero di articolo, una data di un curriculum) restava coperto in tutto il documento:
+l'unica via era disattivare l'intero tag. Ora si corregge dal PDF stesso, pagina per pagina.
+
+- **Ripristino per pagina.** Un clic su un riquadro viola (o un rettangolo trascinato su più
+  riquadri) mostra il dato in chiaro **solo in quella pagina**. L'unità è la coppia
+  (segnaposto, pagina), parametro opzionale `keep` di `/analyze`, `/pdf/preview` e `/pdf`: senza,
+  il comportamento è quello di prima. Accanto al PDF c'è la lista "pagina per pagina" (pagine
+  richiudibili, "Tutta la pagina").
+- **Una sola selezione per tutte le uscite.** PDF, testo anonimizzato, "Copia per ChatGPT" e
+  dizionario nascono dalla stessa selezione, applicata col pulsante **Applica**; **Indietro/Avanti**
+  annullano e rifanno le modifiche non ancora applicate, **Annulla** le scarta. Se si lascia in
+  chiaro tutto, `/pdf` risponde 422.
+- **Dietro le quinte.** `collect_readable_text(spans=)` registra a che pagina cade ogni pezzo di
+  testo; `analyze(spans=, keep=)` tiene stabile la numerazione dei segnaposto; `redact_pdf(keep_pages=)`
+  salta i valori ripristinati e restituisce in `report["boxes"]` la posizione dei riquadri.
+- **Test.** `tests/test_keep_per_pagina.py` importa `app.py` con un modello finto (niente torch, niente
+  pesi). Nuovo job CI `unittest-app` (flask, pymupdf, numpy) perché in CI non si saltino.
+- **Limite noto.** Il clic su un riquadro ripristina tutte le occorrenze dello stesso dato **in quella pagina**.
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
