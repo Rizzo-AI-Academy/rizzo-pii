@@ -178,6 +178,24 @@ class RipristinoPerPagina(unittest.TestCase):
         self.assertEqual(res["n_entities"], 4)
         self.assertIsNone(res["occurrences"])
 
+    def test_compatibilita_senza_keep(self):
+        """Chi non passa `keep` (API, versioni vecchie dell'UI) ottiene lo stesso risultato
+        di prima: analyze e redact_pdf con keep assente == keep vuoto, tutto coperto."""
+        senza = APP.analyze(self.text, None, True)
+        con_vuoto = self._analizza()
+        for k in ("anonymized_text", "mapping", "n_entities", "n_unique"):
+            self.assertEqual(senza[k], con_vuoto[k], k)
+        out_a, rep_a = pdf_export.redact_pdf(self.pdf, senza["mapping"])
+        out_b, rep_b = pdf_export.redact_pdf(self.pdf, senza["mapping"], keep_pages={})
+        for out in (out_a, out_b):
+            with fitz.open(stream=out, filetype="pdf") as doc:
+                self.assertFalse(any("Mario" in p.get_text() or "Luigi" in p.get_text()
+                                     for p in doc))
+        self.assertEqual(rep_a["residual"], [])
+        self.assertEqual(rep_a["residual"], rep_b["residual"])
+        self.assertEqual(len(rep_a["boxes"]), len(rep_b["boxes"]))
+        self.assertTrue(all(not b["clear"] for b in rep_a["boxes"]))
+
     def test_pagina_di_un_segnalibro_non_e_ripristinabile(self):
         self.assertIsNone(APP._page_of([(0, 5, 0), (6, 10, None)], 7))
         self.assertIsNone(APP._page_of([(0, 5, 0)], 5))      # il "\n" fra i pezzi
