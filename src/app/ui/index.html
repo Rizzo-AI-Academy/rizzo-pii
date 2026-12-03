@@ -303,6 +303,23 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   .kchip b{font-weight:700;overflow-wrap:anywhere}
   .kchip .btn{padding:3px 10px;font-size:12px}
 
+  /* guida: legenda dei colori e scorciatoie */
+  .hlp-sec{margin:0 0 16px}
+  .hlp-sec h4{margin:0 0 4px;font-size:13px;font-weight:700}
+  .hlp-row{display:flex;gap:12px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);
+           font-size:12.8px;line-height:1.45}
+  .hlp-row .l{flex:0 0 132px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:20px}
+  .hlp-row .r{flex:1;min-width:0}
+  .hs{display:inline-block;width:46px;height:18px;border-radius:3px;box-sizing:border-box}
+  .hs-p{background:#7c3a9e}
+  .hs-y{background:rgba(250,204,21,.42);border:2px solid #eab308}
+  .hs-g{background:rgba(34,160,90,.30);border:2px dashed #1f9d57}
+  .hs-d{background:rgba(124,58,158,.55);border:2px dashed var(--brand)}
+  .hs-b{background:rgba(124,58,158,.14);border:1.5px solid var(--brand)}
+  .hlp-row kbd{font:600 11.5px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;
+               border-radius:5px;padding:1px 6px;background:var(--sunken);color:var(--ink)}
+  @media(max-width:560px){.hlp-row{flex-direction:column;gap:4px}.hlp-row .l{flex:none}}
+
   /* ============================ summary / dictionary ============================ */
   .dict{margin-top:16px}
   .dict .bd{gap:12px}
@@ -451,6 +468,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
     <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></symbol>
     <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
   </defs>
 </svg>
@@ -472,6 +490,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
       <span class="pill" id="statusPill"><span class="dot"></span><span class="lbl" data-i18n="badge">100% in locale</span><span class="sep">·</span><span id="ocrPill">OCR</span></span>
       <button class="ib" id="tagsBtn" onclick="openSettings('tags')" data-i18n-title="t_tags" title="Tag da anonimizzare"><svg class="i"><use href="#i-tag"/></svg></button>
       <button class="ib" id="gearBtn" onclick="openSettings('ocr')" data-i18n-title="t_settings" title="Impostazioni"><svg class="i"><use href="#i-sliders"/></svg></button>
+      <button class="ib" id="helpBtn" onclick="openHelp()" data-i18n-title="help_t" title="Guida: colori e scorciatoie"><svg class="i"><use href="#i-help"/></svg></button>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" data-i18n-title="t_theme" title="Tema chiaro / scuro"><svg class="i"><use href="#i-moon"/></svg></button>
       <select id="lang" class="lang" title="Lingua / Language" aria-label="Lingua / Language">
         <option value="it">IT</option>
@@ -638,6 +657,17 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<!-- ============ GUIDA: colori del PDF censurato e scorciatoie ============ -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="mhd">
+      <h3 id="helpTitle"><svg class="i"><use href="#i-help"/></svg><span data-i18n="help_title">Guida rapida</span></h3>
+      <button class="ib" onclick="closeHelp()" aria-label="Chiudi"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="mbody" id="helpBody"></div>
+  </div>
+</div>
+
 <!-- ============ IMPOSTAZIONI: tag, OCR, server ============ -->
 <div class="overlay" id="setOverlay">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="setTitle">
@@ -727,8 +757,43 @@ let APPLIED = new Set();    // l'ultima selezione gia' applicata: analisi, testo
 let VALS = {};              // placeholder -> valore, accumulato (un dato tutto in chiaro esce dal dizionario)
 
 /* ================================ i18n ================================ */
+const _sw=c=>'<span class="hs hs-'+c+'"></span>';
+const _kb=(...k)=>k.map(x=>'<kbd>'+x+'</kbd>').join(' + ');
 const T = {
  it:{
+  help_t:"Guida: colori e scorciatoie", help_title:"Guida rapida",
+  help:[
+   {h:"Come si usa", rows:[
+    ["1","Carica un PDF o una foto, oppure incolla il testo, poi premi <b>Anonimizza</b>."],
+    ["2","Apri <b>PDF censurato</b>: vedi il documento con i dati coperti."],
+    ["3","Controlla e correggi con il mouse (vedi sotto). Le modifiche restano in bozza finché non premi <b>Applica</b>."],
+    ["4","Scarica il <b>PDF anonimizzato</b> o usa <b>Copia per ChatGPT</b>. Il <b>Dizionario</b> serve per rimettere i dati veri nella risposta (scheda Ripristina)."]]},
+   {h:"Colori nel PDF censurato", rows:[
+    [_sw('p'),"<b>Viola pieno</b> con una scritta come [FULLNAME_1]: dato oscurato. Lo stesso dato ha sempre lo stesso numero."],
+    [_sw('y'),"<b>Giallo</b>: valore personale rimasto leggibile (per esempio l'OCR l'ha letto male). Clic o trascina per coprirlo."],
+    [_sw('g'),"<b>Verde tratteggiato</b>: dato che hai scelto di mostrare in chiaro. Verde più scuro = scelta non ancora applicata."],
+    [_sw('d'),"<b>Viola tratteggiato</b>: area coperta a mano, in attesa di Applica. Clic per toglierla."],
+    [_sw('b'),"<b>Viola trasparente</b>: la selezione che stai disegnando con il mouse."]]},
+   {h:"Etichette sul PDF dopo Applica", rows:[
+    ["[TIPO_n]","Dato riconosciuto dal programma (nome, indirizzo, IBAN…). Va nel dizionario."],
+    ["[MANUAL_n]","Testo che hai coperto tu trascinando. Va nel dizionario."],
+    ["[AREA]","Area coperta dove non c'era testo leggibile (logo, immagine). <b>Non</b> si può ripristinare dal dizionario."]]},
+   {h:"Mouse", rows:[
+    ["Clic","<b>Riquadro viola</b>: lo mostra in chiaro, solo in quella pagina. <b>Giallo</b>: lo copre."],
+    ["Trascina","Su più riquadri: li prende tutti quelli che tocchi. Su testo non coperto: propone di coprirlo (vale per quel punto, non per tutte le ripetizioni)."],
+    [_kb('Maiusc')+' + trascina',"Copre <b>solo l'area disegnata</b>, ignorando i riquadri vicini. Usalo quando il testo da coprire è attaccato a un riquadro."],
+    [_kb('Ctrl')+' + rotella',"Zoom del PDF."],
+    ["Divisorio","Trascinalo per dare più spazio al documento o al risultato. Doppio clic: metà e metà."]]},
+   {h:"Tastiera e pulsanti", rows:[
+    [_kb('Esc'),"Chiude la proposta di copertura, il PDF a tutto schermo o questa guida."],
+    [_kb('Ctrl')+' + '+_kb('Invio'),"Anonimizza il testo incollato."],
+    [_kb('←')+' '+_kb('→'),"Con il divisorio selezionato: lo sposta."],
+    ["Indietro / Avanti","Annullano o rifanno le modifiche non ancora applicate."],
+    ["Applica","Rifà il PDF con le tue scelte. <b>Annulla</b> scarta tutte le bozze."],
+    ["⛶","PDF anonimizzato a tutto schermo, per leggerlo meglio."],
+    ["Evidenziato","Ogni tipo di dato ha un suo colore; ✓ = confermato da un controllo (codice fiscale, IBAN…)."],
+    ["Tag / Impostazioni","Nei pulsanti in alto: scegli i tipi di dato da lasciare in chiaro e come usare l'OCR sulle scansioni."]]},
+  ],
   tagline:"anonimizzazione locale su CPU · GDPR", badge:"100% in locale",
   notice:"<b>Versione in sviluppo.</b> Il modello AI e l'OCR non sono perfetti e possono sbagliare: verifica sempre il risultato prima di usarlo. Il progetto è <b>open source</b>: se ti è utile <b>lascia una ⭐ alla repo</b> e aiutaci a migliorarlo. <a href=\"https://github.com/Rizzo-AI-Academy/rizzo-pii\" target=\"_blank\" rel=\"noopener\">Apri su GitHub ↗</a>",
   tab1:"Anonimizza", tab2:"Ripristina",
@@ -864,6 +929,39 @@ const T = {
   keep_hint:"Click a box to show it in clear (on that page only). Drag to select several, or over uncovered text to cover it. If the drag touches a nearby box, hold Shift: it covers only the drawn area.",
   keep_dirty:n=>n+(n===1?" change not applied":" changes not applied"),
   keep_apply:"Apply", keep_undo:"Discard", keep_back:"Back", keep_fwd:"Forward",
+  help_t:"Guide: colors and shortcuts", help_title:"Quick guide",
+  help:[
+   {h:"How to use it", rows:[
+    ["1","Load a PDF or photo, or paste text, then press <b>Anonymize</b>."],
+    ["2","Open <b>Redacted PDF</b>: you see the document with data covered."],
+    ["3","Check and fix with the mouse (see below). Changes stay in draft until you press <b>Apply</b>."],
+    ["4","Download the <b>anonymized PDF</b> or use <b>Copy for ChatGPT</b>. The <b>Dictionary</b> puts the real data back into the reply (Restore tab)."]]},
+   {h:"Colors in the redacted PDF", rows:[
+    [_sw('p'),"<b>Solid purple</b> with a label like [FULLNAME_1]: covered value. The same value always gets the same number."],
+    [_sw('y'),"<b>Yellow</b>: personal value left readable (for example OCR misread it). Click or drag to cover it."],
+    [_sw('g'),"<b>Dashed green</b>: value you chose to show in clear. Darker green = not applied yet."],
+    [_sw('d'),"<b>Dashed purple</b>: area you covered by hand, waiting for Apply. Click to remove it."],
+    [_sw('b'),"<b>Transparent purple</b>: the selection you are drawing with the mouse."]]},
+   {h:"Labels on the PDF after Apply", rows:[
+    ["[TYPE_n]","Value found by the program (name, address, IBAN…). Goes into the dictionary."],
+    ["[MANUAL_n]","Text you covered by dragging. Goes into the dictionary."],
+    ["[AREA]","Area covered where no readable text was found (logo, image). It can <b>not</b> be restored from the dictionary."]]},
+   {h:"Mouse", rows:[
+    ["Click","<b>Purple box</b>: shows it in clear, on that page only. <b>Yellow</b>: covers it."],
+    ["Drag","Over several boxes: takes all you touch. Over uncovered text: offers to cover it (that spot only, not every repetition)."],
+    [_kb('Shift')+' + drag',"Covers <b>only the drawn area</b>, ignoring nearby boxes. Use it when the text to cover touches a box."],
+    [_kb('Ctrl')+' + wheel',"Zoom the PDF."],
+    ["Divider","Drag it to give more room to the document or the result. Double-click: half and half."]]},
+   {h:"Keyboard and buttons", rows:[
+    [_kb('Esc'),"Closes the cover proposal, the full-screen PDF or this guide."],
+    [_kb('Ctrl')+' + '+_kb('Enter'),"Anonymize the pasted text."],
+    [_kb('←')+' '+_kb('→'),"With the divider selected: moves it."],
+    ["Back / Forward","Undo or redo changes not applied yet."],
+    ["Apply","Rebuilds the PDF with your choices. <b>Discard</b> drops all drafts."],
+    ["⛶","Anonymized PDF full screen, easier to read."],
+    ["Highlighted","Each kind of data has its own color; ✓ = confirmed by a check (tax code, IBAN…)."],
+    ["Tags / Settings","Top buttons: choose which kinds of data to leave in clear and how OCR works on scans."]]},
+  ],
   warn_hint:"They are highlighted in yellow in the redacted PDF: click (or drag) to cover them.",
   area_ask1:"Cover \"", area_ask2:"\"?", area_empty:"No text recognized here. Cover this area anyway?",
   area_cover:"Cover", area_cancel:"Cancel", area_busy:"Reading the area…",
@@ -966,6 +1064,7 @@ function applyLang(l){
   if(!$('rout')._raw) $('rout').innerHTML=routEmpty();
   renderMapping();renderFileBar();renderOcrPill();
   if($('setOverlay').classList.contains('open')){renderTags();renderOcrSettings();}
+  if($('helpOverlay').classList.contains('open'))renderHelp();
   if(DATA) render(true);
 }
 
@@ -1849,7 +1948,7 @@ linkScroll($('pdfSrcView'),$('pdfOutView'));linkScroll($('pdfOutView'),$('pdfSrc
 /* avviso: popup a click, si chiude cliccando fuori o con Esc */
 $('infoBtn').addEventListener('click',e=>{e.stopPropagation();$('infoTip').classList.toggle('open');});
 document.addEventListener('click',e=>{if(!$('infoTip').contains(e.target)&&e.target!==$('infoBtn'))$('infoTip').classList.remove('open');});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('infoTip').classList.remove('open');closeSettings();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('infoTip').classList.remove('open');closeSettings();closeHelp();}});
 
 /* ================================ switch dizionario ================================ */
 function renderMapping(){
@@ -1871,6 +1970,25 @@ function saveSettings(obj){
   return fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)})
     .then(r=>r.json().then(d=>{if(!r.ok)throw new Error(d.error||'');Object.assign(SETTINGS,d);return d;}));
 }
+
+/* ================================ guida: colori e scorciatoie ================================ */
+function renderHelp(){
+  const b=$('helpBody');b.innerHTML='';
+  for(const s of tt('help')){
+    const sec=document.createElement('div');sec.className='hlp-sec';
+    const h=document.createElement('h4');h.textContent=s.h;sec.appendChild(h);
+    for(const [l,r] of s.rows){
+      const row=document.createElement('div');row.className='hlp-row';
+      const a=document.createElement('div');a.className='l';a.innerHTML=l;
+      const c=document.createElement('div');c.className='r';c.innerHTML=r;
+      row.append(a,c);sec.appendChild(row);
+    }
+    b.appendChild(sec);
+  }
+}
+function openHelp(){renderHelp();$('helpOverlay').classList.add('open');$('helpBody').scrollTop=0;}
+function closeHelp(){$('helpOverlay').classList.remove('open');}
+$('helpOverlay').addEventListener('click',e=>{if(e.target===$('helpOverlay'))closeHelp();});
 
 /* ================================ impostazioni ================================ */
 async function loadSettings(){
