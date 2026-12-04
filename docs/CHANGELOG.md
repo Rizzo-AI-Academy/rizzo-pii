@@ -5,6 +5,21 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-04 — Aree a mano precise sulle tabelle; Indietro/Avanti come icone (`pdf_export.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia alle aree a mano (voce qui sotto).
+
+- **Un pezzo per valore.** Trascinando su più celle di una tabella l'area copriva tutto il testo
+  fra la prima e l'ultima cella toccata, cioè righe intere. `area_selections` ora divide in pezzi
+  quando fra due caratteri c'è altro testo, un a capo o un vuoto largo (oltre ~1,5 altezze di
+  carattere): una colonna di numeri dà un pezzo per numero (massimo 50, oltre si chiede un'area più
+  piccola). `POST /pdf/area` ritorna anche `parts` ([{v, k, r}]); `v`, `k`, `r` restano il primo pezzo.
+- **UI.** Indietro/Avanti diventano due icone ad arco a sinistra del pulsante schermo intero; la
+  barra col suggerimento sopra il PDF compare solo quando ci sono modifiche da applicare.
+- **Test.** 3 nuovi in `tests/test_aree_manuali.py`.
+
+---
+
 ## 2026-12-03 — Divisorio trascinabile e Risultato a tutto schermo (`ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia, nessun cambio al
