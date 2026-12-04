@@ -113,7 +113,16 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   /* ============================ layout ============================ */
   .pane{display:none;flex-direction:column;flex:1}
   .pane.on{display:flex}
-  .workspace{display:grid;grid-template-columns:1fr 1fr;gap:16px;height:max(560px,calc(100vh - 150px))}
+  .workspace{display:grid;grid-template-columns:minmax(0,var(--wl,1fr)) 16px minmax(0,var(--wr,1fr));gap:0;
+             height:max(560px,calc(100vh - 150px))}
+  /* divisorio trascinabile fra "Documento" e "Risultato": si sposta per dare piu' spazio a un lato */
+  .splitter{cursor:col-resize;position:relative;touch-action:none;user-select:none;outline:none}
+  .splitter::before{content:"";position:absolute;left:50%;top:50%;width:4px;height:56px;margin:-28px 0 0 -2px;
+                    border-radius:2px;background:var(--line);transition:background .12s}
+  .splitter:hover::before,.splitter:focus-visible::before,.splitter.drag::before{background:var(--brand)}
+  /* risultato a tutto schermo (overlay): la scheda stessa si ingrandisce, tutto continua a funzionare */
+  .card.big{position:fixed;inset:14px;z-index:60;height:auto!important;min-height:0!important;
+            box-shadow:0 0 0 100vmax rgba(10,8,16,.6),0 10px 40px rgba(0,0,0,.4)}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
         box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:0;min-width:0;
         overflow:hidden;position:relative}
@@ -252,6 +261,47 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   .pdfbusy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;
            color:var(--muted);font-size:13px;font-weight:600;text-align:center}
   .pdfbusy .spin{width:22px;height:22px;color:var(--brand)}
+  /* ripristino per pagina: caselle cliccabili sopra le pagine del PDF censurato */
+  .pdfview .pg.kbp{cursor:crosshair;user-select:none;touch-action:none}
+  .kbl{position:absolute;inset:0;pointer-events:none}
+  .kb{position:absolute;pointer-events:auto;cursor:pointer;border-radius:2px;box-sizing:border-box}
+  .kb:hover{outline:2px solid var(--brand)}
+  .kb:not(.is-clear):not(.pend-clear):hover::after{content:"\00d7";position:absolute;right:-7px;top:-9px;width:16px;height:16px;
+        border-radius:50%;background:var(--brand);color:#fff;font:700 12px/16px system-ui,sans-serif;text-align:center}
+  .kb.pend-clear{background:rgba(34,160,90,.30);outline:2px dashed #1f9d57}
+  .kb.is-clear{background:rgba(34,160,90,.10);outline:2px dashed #1f9d57}
+  .kb.pend-red{background:rgba(124,58,158,.55);outline:2px dashed var(--brand)}
+  .kband{position:absolute;border:1.5px solid var(--brand);background:rgba(124,58,158,.14);pointer-events:none;z-index:2}
+  .keepbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:7px 12px;border-bottom:1px solid var(--line);
+           background:var(--sunken);font-size:12px;color:var(--muted)}
+  .keepbar.dirty{background:var(--brand-soft);color:var(--ink);font-weight:600}
+  .keepbar .grow{flex:1}
+  .keepbar .btn{padding:4px 12px;font-size:12px}
+  .occ{margin:12px 0}
+  .occh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+  .occg{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+  .occp{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--sunken);
+        font-weight:700;font-size:12px;cursor:pointer;user-select:none}
+  .occp .occt{flex:1}
+  .occp .occa{font-size:10px;color:var(--muted);width:14px;text-align:center}
+  .occg:not(.open) .occr{display:none}
+  .occp button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;
+               padding:2px 10px;font:inherit;font-size:11px;cursor:pointer}
+  .occr{display:flex;gap:10px;align-items:center;padding:5px 10px;font-size:12.5px;border-top:1px solid var(--line);cursor:pointer}
+  .occr .k{font-weight:700;font-family:ui-monospace,Consolas,monospace}
+  .occr .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+  .occr .n{color:var(--muted)}
+  /* valori rimasti in chiaro (giallo) e aree scelte a mano (strato sopra le pagine) */
+  .kml{position:absolute;inset:0;pointer-events:none}
+  .kw{position:absolute;pointer-events:auto;cursor:pointer;border-radius:2px;box-sizing:border-box;
+      background:rgba(250,204,21,.42);outline:2px solid #eab308}
+  .kw:hover{background:rgba(250,204,21,.7)}
+  .kprev{position:absolute;border:2px dashed var(--brand);background:rgba(124,58,158,.18);pointer-events:none;z-index:2}
+  .kchip{position:absolute;z-index:3;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(320px,90%);
+         background:var(--surface);color:var(--ink);border:1px solid var(--brand);border-radius:10px;padding:6px 8px;
+         font-size:12px;line-height:1.35;box-shadow:0 6px 18px rgba(20,16,30,.3);cursor:default}
+  .kchip b{font-weight:700;overflow-wrap:anywhere}
+  .kchip .btn{padding:3px 10px;font-size:12px}
 
   /* ============================ summary / dictionary ============================ */
   .dict{margin-top:16px}
@@ -296,6 +346,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   .mhd{display:flex;align-items:center;gap:10px;padding:16px 18px 0}
   .mhd h3{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px}
   .mhd .ib{margin-left:auto;border:0}
+  .ib:disabled{opacity:.38;cursor:default}
   .mtabs{display:flex;gap:4px;padding:12px 18px 0;border-bottom:1px solid var(--line)}
   .mtabs button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:650;color:var(--muted);
                 padding:9px 12px;border-bottom:2px solid transparent;cursor:pointer;display:flex;align-items:center;gap:7px;
@@ -362,7 +413,8 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     .pill .sep,.pill #ocrPill{display:none}
   }
   @media(max-width:960px){
-    .workspace,.grid2{grid-template-columns:1fr;height:auto}
+    .workspace,.grid2{grid-template-columns:1fr;height:auto;gap:16px}
+    .splitter{display:none}
     .workspace .card,.grid2 .card{height:78vh;min-height:480px}
     .nav{margin-left:0;order:3;width:100%}
     .nav button{flex:1;justify-content:center}
@@ -393,6 +445,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
@@ -486,17 +539,28 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
         </div>
       </article>
 
+      <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+           data-i18n-title="split_t" title="Trascina per dare piu' spazio a un lato (doppio clic: meta' e meta')"></div>
+
       <!-- output -->
       <article class="card" id="outCard">
         <div class="hd">
           <h2><span class="step">2</span><span data-i18n="out_title">Risultato</span></h2>
           <div class="right">
+            <button class="ib" id="keepBack" disabled onclick="stepKeep(-1)" data-i18n-title="keep_back_t" title="Annulla l'ultima modifica"><svg class="i"><use href="#i-undo"/></svg></button>
+            <button class="ib" id="keepFwd" disabled onclick="stepKeep(1)" data-i18n-title="keep_fwd_t" title="Ripristina la modifica annullata"><svg class="i"><use href="#i-redo"/></svg></button>
+            <button class="ib" id="bigBtn" onclick="toggleBig()" data-i18n-title="big_t" title="Ingrandisci il PDF anonimizzato"><svg class="i" id="bigIco" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <div class="seg">
               <button class="on" id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
               <button id="vText" onclick="setView('text')"><span data-i18n="v_text">Testo</span></button>
               <button id="vPdf" onclick="setView('pdf')"><span data-i18n="v_opdf">PDF censurato</span></button>
             </div>
           </div>
+        </div>
+        <div class="keepbar" id="keepBar" hidden>
+          <span class="grow" id="keepMsg"></span>
+          <button class="btn ghost" id="keepUndo" hidden onclick="undoKeep()"><span data-i18n="keep_undo">Annulla</span></button>
+          <button class="btn primary" id="keepApply" hidden onclick="applyKeep()"><span data-i18n="keep_apply">Applica</span></button>
         </div>
         <div class="bd">
           <div class="view" id="viewPrev">
@@ -527,6 +591,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
       <div class="bd">
         <div class="stats" id="meta"></div>
         <div class="legend" id="legend"></div>
+        <div class="occ" id="occ" hidden></div>
         <div class="callout" id="dictNone" hidden><svg class="i"><use href="#i-lock"/></svg><div data-i18n="dict_off">Nessun dizionario: l'anonimizzazione di questo testo è <b>definitiva</b>.</div></div>
         <div class="tablewrap" id="tablewrap">
           <table><thead><tr><th data-i18n="th_id">ID</th><th data-i18n="th_val">Valore originale</th><th data-i18n="th_type">Tipo</th></tr></thead>
@@ -659,6 +724,9 @@ let OUT_DOC = null;         // PDF anonimizzato (colonna destra), generato una v
 let VIEW = 'prev';          // vista attiva a destra: prev | text | pdf
 let OCR_JOB = null;         // promessa dell'OCR in corso
 let OCR_BOXES = {};         // pagina (0-based) -> {size, lines:[{box,text}]} per l'overlay
+let KEEP = new Set();       // "placeholder|pagina" scelti IN CHIARO (selezione in corso)
+let APPLIED = new Set();    // l'ultima selezione gia' applicata: analisi, testo, dizionario e PDF nascono da qui
+let VALS = {};              // placeholder -> valore, accumulato (un dato tutto in chiaro esce dal dizionario)
 
 /* ================================ i18n ================================ */
 const T = {
@@ -668,6 +736,8 @@ const T = {
   tab1:"Anonimizza", tab2:"Ripristina",
   t_tags:"Tag da anonimizzare", t_settings:"Impostazioni", t_theme:"Tema chiaro / scuro",
   t_pick:"Carica un file", pick:"Carica", t_remove:"Rimuovi il file",
+  split_t:"Trascina per dare più spazio a un lato (doppio clic: metà e metà)",
+  big_t:"Ingrandisci il PDF anonimizzato (Esc per chiudere)", big_close_t:"Chiudi (Esc)",
   in_title:"Documento", out_title:"Risultato",
   src_ph:"Incolla qui il testo dell'atto, del contratto o della sentenza…",
   drop_here:"Rilascia per caricare",
@@ -684,6 +754,22 @@ const T = {
   empty_prev:"L'anteprima con le PII evidenziate apparirà qui.",
   anon_ph:"Il testo anonimizzato apparirà qui.",
   copy:"Copia per ChatGPT", dl:"Dizionario", dlpdf:"PDF anonimizzato",
+  keep_hint:"Clic su un riquadro per mostrarlo in chiaro (solo in quella pagina). Trascina per selezionarne più d'uno, o su testo non coperto per coprirlo. Se il trascinamento tocca un riquadro vicino, tieni premuto Maiusc: copre solo l'area disegnata.",
+  keep_dirty:n=>n+(n===1?" modifica non applicata":" modifiche non applicate"),
+  keep_apply:"Applica", keep_undo:"Annulla", keep_back:"Indietro", keep_fwd:"Avanti",
+  warn_hint:"Sono evidenziati in giallo nel PDF censurato: clic (o trascina) per coprirli.",
+  area_all:n=>"Copri tutte le occorrenze ("+n+")",
+  area_ask_n:n=>"Coprire "+n+" pezzi di testo: ",
+  area_ask1:"Coprire «", area_ask2:"»?", area_empty:"Nessun testo riconosciuto qui. Copro comunque quest'area?",
+  area_cover:"Copri", area_cancel:"Annulla", area_busy:"Leggo l'area…",
+  area_tip_on:"Area coperta a mano: clic per toglierla", area_tip_off:"Area tolta: clic per coprirla di nuovo",
+  area_tip_pend:"Area da coprire (non ancora applicata): clic per toglierla", warn_tip:"Rimasto in chiaro: clic per coprirlo",
+  area_unres:n=>n+(n===1?" area scelta a mano non si ritrova nel testo":" aree scelte a mano non si ritrovano nel testo"),
+  keep_back_t:"Annulla l'ultima modifica", keep_fwd_t:"Ripristina la modifica annullata", occ_toggle:"Apri o chiudi la pagina",
+  keep_tip:(ph,p,on)=>ph+" · pagina "+p+(on?": in chiaro (clic per coprirlo di nuovo)":": clic per mostrarlo in chiaro in questa pagina"),
+  keep_pending:"Hai modifiche non applicate: premi Applica prima di copiare o scaricare.",
+  occ_title:"Dati oscurati, pagina per pagina", occ_hint:"Spunta un dato per mostrarlo in chiaro solo in quella pagina, poi premi Applica.",
+  occ_page:n=>"Pagina "+n, occ_all:"Tutta la pagina",
   t_pdf_making:"Genero il PDF…", t_pdf_ok:"PDF anonimizzato scaricato",
   t_pdf_err:"Errore nella creazione del PDF",
   t_pdf_warn:(r,s)=>"Attenzione: "+(r+s)+" valori sono rimasti in chiaro ("+r+" non redatti, "+s+" troppo corti per essere cercati). Controlla il file prima di condividerlo.",
@@ -761,6 +847,8 @@ const T = {
   tab1:"Anonymize", tab2:"Restore",
   t_tags:"Tags to anonymize", t_settings:"Settings", t_theme:"Light / dark theme",
   t_pick:"Upload a file", pick:"Upload", t_remove:"Remove the file",
+  split_t:"Drag to give one side more room (double-click: half and half)",
+  big_t:"Enlarge the anonymized PDF (Esc to close)", big_close_t:"Close (Esc)",
   in_title:"Document", out_title:"Result",
   src_ph:"Paste here the text of the deed, contract or judgment…",
   drop_here:"Drop to upload",
@@ -777,6 +865,22 @@ const T = {
   empty_prev:"The preview with highlighted PII will appear here.",
   anon_ph:"The anonymized text will appear here.",
   copy:"Copy for ChatGPT", dl:"Dictionary", dlpdf:"Anonymized PDF",
+  keep_hint:"Click a box to show it in clear (on that page only). Drag to select several, or over uncovered text to cover it. If the drag touches a nearby box, hold Shift: it covers only the drawn area.",
+  keep_dirty:n=>n+(n===1?" change not applied":" changes not applied"),
+  keep_apply:"Apply", keep_undo:"Discard", keep_back:"Back", keep_fwd:"Forward",
+  warn_hint:"They are highlighted in yellow in the redacted PDF: click (or drag) to cover them.",
+  area_all:n=>"Cover all occurrences ("+n+")",
+  area_ask_n:n=>"Cover "+n+" pieces of text: ",
+  area_ask1:"Cover \"", area_ask2:"\"?", area_empty:"No text recognized here. Cover this area anyway?",
+  area_cover:"Cover", area_cancel:"Cancel", area_busy:"Reading the area…",
+  area_tip_on:"Area covered by hand: click to remove it", area_tip_off:"Area removed: click to cover it again",
+  area_tip_pend:"Area to cover (not applied yet): click to remove it", warn_tip:"Left in clear: click to cover it",
+  area_unres:n=>n+(n===1?" hand-picked area is not found in the text":" hand-picked areas are not found in the text"),
+  keep_back_t:"Undo the last change", keep_fwd_t:"Redo the undone change", occ_toggle:"Open or close the page",
+  keep_tip:(ph,p,on)=>ph+" · page "+p+(on?": in clear (click to cover it again)":": click to show it in clear on this page"),
+  keep_pending:"You have changes not applied: press Apply before copying or downloading.",
+  occ_title:"Redacted values, page by page", occ_hint:"Tick a value to show it in clear on that page only, then press Apply.",
+  occ_page:n=>"Page "+n, occ_all:"Whole page",
   t_pdf_making:"Building the PDF…", t_pdf_ok:"Anonymized PDF downloaded",
   t_pdf_err:"Error while creating the PDF",
   t_pdf_warn:(r,s)=>"Warning: "+(r+s)+" values were left in clear ("+r+" not redacted, "+s+" too short to be searched safely). Check the file before sharing it.",
@@ -929,6 +1033,7 @@ function renderPages(el,doc){
   }
   el.scrollTop=0;
   if(el===$('pdfSrcView'))drawOcrBoxes();
+  if(el===$('pdfOutView'))drawKeepBoxes();
 }
 
 /* barra zoom: +/- e reset sulla %, ctrl/cmd+rotellina sull'intera vista (issue #92).
@@ -981,11 +1086,323 @@ function drawOcrBoxes(){
   if($('ocrBoxBtn')){$('ocrBoxBtn').hidden=!has;$('ocrBoxSep').hidden=!has;}
 }
 
+/* ====== ripristino per pagina: un dato torna in chiaro in UNA pagina, non in tutte ======
+   Unita' = (placeholder, pagina 0-based), chiave "ph|pagina". KEEP e' la selezione in corso,
+   APPLIED l'ultima gia' applicata. Analisi, testo, dizionario e PDF si generano SEMPRE da
+   APPLIED (stessa lista mandata a /analyze e /pdf/preview), quindi copia, PDF e dizionario
+   restano allineati; "Applica" porta KEEP -> APPLIED con una nuova analisi. */
+const kk=(ph,p)=>ph+'|'+p;
+const kSplit=k=>{const i=k.lastIndexOf('|');return [k.slice(0,i),+k.slice(i+1)];};
+const keepJson=set=>JSON.stringify([...set].map(kSplit));
+/* Esc chiude la proposta di copertura */
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.querySelector('.kchip')){document.querySelectorAll('.kchip,.kprev').forEach(x=>x.remove());}
+});
+/* Aree scelte a mano (stessa logica "bozza -> Applica" del ripristino per pagina):
+   MAN = quelle attive ora, APPMAN = quelle gia' nel PDF applicato, MANALL = tutte quelle
+   create (serve a rimettere un'area tolta). Voce: {id, p (pagina 0-based), v (testo sotto
+   l'area, '' se nessuno), k (n. d'ordine dell'occorrenza), r (rettangolo in punti, come
+   visto), ph (solo per i valori gia' riconosciuti ma rimasti in chiaro: giallo)}. */
+let MAN=new Map(),APPMAN=new Map(),MANALL=new Map(),MANSEQ=0;
+const manJson=m=>JSON.stringify([...m.values()].map(({id,p,v,k,r,ph})=>({id,p,v,k,r,ph})));
+function keepChanges(){let n=0;for(const k of KEEP)if(!APPLIED.has(k))n++;for(const k of APPLIED)if(!KEEP.has(k))n++;
+  for(const id of MAN.keys())if(!APPMAN.has(id))n++;for(const id of APPMAN.keys())if(!MAN.has(id))n++;return n;}
+const keepDirty=()=>keepChanges()>0;
+
+/* Indietro / Avanti: cronologia delle modifiche FATTE PRIMA di "Applica" (snapshot di KEEP).
+   Si azzera con Applica e quando si cambia documento. */
+let UNDO=[],REDO=[],OCC_OPEN=new Set();   // OCC_OPEN: pagine aperte nella lista (di default chiuse)
+const snap=()=>({keep:new Set(KEEP),man:new Map(MAN)});
+function keepPush(){UNDO.push(snap());REDO=[];}
+function stepKeep(dir){
+  const from=dir<0?UNDO:REDO,to=dir<0?REDO:UNDO;
+  if(!from.length)return;
+  to.push(snap());const s=from.pop();KEEP=s.keep;MAN=s.man;
+  refreshKeepUi();
+}
+const isManKey=k=>k.startsWith('m:');
+function toggleKeys(keys,nopush){
+  const man=keys.filter(isManKey),ph=keys.filter(k=>!isManKey(k));
+  if(!nopush)keepPush();
+  if(ph.length){
+    const add=ph.some(k=>!KEEP.has(k));          // basta uno ancora coperto: si mostrano tutti
+    for(const k of ph)add?KEEP.add(k):KEEP.delete(k);
+  }
+  // area a mano: "attiva" = coperta. Un clic la toglie (se era solo in bozza sparisce), un altro la rimette.
+  if(man.length){
+    const on=man.some(k=>MAN.has(k.slice(2)));
+    for(const k of man){const id=k.slice(2);
+      if(on)MAN.delete(id);else{const it=MANALL.get(id)||APPMAN.get(id);if(it)MAN.set(id,it);}}
+  }
+  refreshKeepUi();
+}
+function addManual(items,nopush){                // items: voci senza id
+  if(!items.length)return;
+  if(!nopush)keepPush();
+  for(const it of items){const id='m'+(++MANSEQ);const o={...it,id};MANALL.set(id,o);MAN.set(id,o);}
+  refreshKeepUi();
+}
+function undoKeep(){keepPush();KEEP=new Set(APPLIED);MAN=new Map(APPMAN);refreshKeepUi();}
+async function applyKeep(){
+  const b=$('keepApply');b.disabled=true;
+  try{await run(true);}finally{b.disabled=false;}
+}
+
+/* caselle sopra le pagine del PDF censurato (punti PDF -> percentuali della pagina) */
+function drawKeepBoxes(){
+  const view=$('pdfOutView'),boxes=(OUT_DOC&&OUT_DOC.boxes)||[];
+  view.querySelectorAll('.pg').forEach(pg=>{
+    pg.querySelector('.kbl')?.remove();
+    const p=+pg.dataset.page,sz=(OUT_DOC.page_sizes||[])[p];
+    const mine=boxes.filter(b=>b.p===p);
+    if(!sz)return;
+    const [w,h]=sz,lay=document.createElement('div');lay.className='kbl';
+    for(const b of mine){
+      const i=document.createElement('i');i.className='kb';i.dataset.k=b.m?'m:'+b.m:kk(b.ph,p);
+      const [x0,y0,x1,y1]=b.r;
+      i.style.left=(x0/w*100)+'%';i.style.top=(y0/h*100)+'%';
+      i.style.width=((x1-x0)/w*100)+'%';i.style.height=((y1-y0)/h*100)+'%';
+      lay.appendChild(i);
+    }
+    pg.appendChild(lay);pg.classList.add('kbp');     // anche senza caselle: si puo' trascinare su testo non coperto
+    bandSelect(pg);
+  });
+  refreshKeepUi();
+}
+
+/* clic su una casella = la mostra/copre in quella pagina; trascinando su un'area libera
+   si disegna un rettangolo e si prendono tutte le caselle che tocca (stile Figma) */
+function bandSelect(pg){
+  pg.onpointerdown=e=>{
+    if(e.button!==0||e.target.closest('.kchip'))return;
+    e.preventDefault();
+    pg.parentNode.querySelectorAll('.kchip,.kprev').forEach(x=>x.remove());   // proposta precedente
+    const r0=pg.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,hit=e.target.closest('.kb,.kw'),
+          forceArea=e.shiftKey;                  // Maiusc+trascina = copri SOLO l'area (ignora i riquadri toccati)
+    let band=null,rect=null;
+    const mv=ev=>{
+      if(!band&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;
+      if(!band){band=document.createElement('div');band.className='kband';pg.appendChild(band);}
+      const x0=Math.max(r0.left,Math.min(sx,ev.clientX)),x1=Math.min(r0.right,Math.max(sx,ev.clientX));
+      const y0=Math.max(r0.top,Math.min(sy,ev.clientY)),y1=Math.min(r0.bottom,Math.max(sy,ev.clientY));
+      rect=[x0,y0,x1,y1];
+      band.style.cssText=`left:${x0-r0.left}px;top:${y0-r0.top}px;width:${x1-x0}px;height:${y1-y0}px`;
+    };
+    const up=()=>{
+      window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);
+      window.removeEventListener('pointercancel',up);
+      if(!band){if(hit)applyBand(hit.classList.contains('kw')?[]:[hit.dataset.k],hit.classList.contains('kw')?[hit]:[]);return;}
+      band.remove();
+      const [x0,y0,x1,y1]=rect,keys=new Set(),ws=[];
+      const touch=b=>{const q=b.getBoundingClientRect();return q.right>=x0&&q.left<=x1&&q.bottom>=y0&&q.top<=y1;};
+      pg.querySelectorAll('.kb').forEach(b=>{if(touch(b))keys.add(b.dataset.k);});
+      pg.querySelectorAll('.kw').forEach(b=>{if(touch(b))ws.push(b);});
+      // il trascinamento prende le caselle (viola/gialle) che tocca; se non ne tocca nessuna
+      // e' un'area di testo NON coperto: si propone di coprirla (vedi proposeArea)
+      if(!forceArea&&(keys.size||ws.length))applyBand([...keys],ws);
+      else proposeArea(pg,rect,r0);
+    };
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);
+    window.addEventListener('pointercancel',up);
+  };
+}
+
+/* caselle (keys "ph|pagina" o "m:id") e/o valori gialli toccati da un clic o da un trascinamento:
+   un solo passo di cronologia (Indietro/Avanti) per tutto */
+function applyBand(keys,ws){
+  const items=ws.map(el=>({p:+el.dataset.p,v:'',k:0,r:JSON.parse(el.dataset.r),ph:el.dataset.ph}));
+  if(keys.length&&items.length){keepPush();toggleKeys(keys,true);addManual(items,true);}
+  else if(keys.length)toggleKeys(keys);
+  else addManual(items);
+}
+const ovl=(a,b)=>{const w=Math.min(a[2],b[2])-Math.max(a[0],b[0]),h=Math.min(a[3],b[3])-Math.max(a[1],b[1]);
+  return(w<=0||h<=0)?0:w*h/(((a[2]-a[0])*(a[3]-a[1]))||1);};
+const pct=(r,sz)=>{const [w,h]=sz;return `left:${r[0]/w*100}%;top:${r[1]/h*100}%;width:${(r[2]-r[0])/w*100}%;height:${(r[3]-r[1])/h*100}%`;};
+
+/* strato sopra le pagine con: le aree a mano ancora in bozza (viola tratteggiato) e i valori
+   rimasti in chiaro (giallo). Si ridisegna a ogni modifica: e' piccolo. */
+function drawManualLayer(){
+  const view=$('pdfOutView');if(!view)return;
+  const warn=(OUT_DOC&&OUT_DOC.warn)||[],sizes=(OUT_DOC&&OUT_DOC.page_sizes)||[];
+  view.querySelectorAll('.pg').forEach(pg=>{
+    pg.querySelector('.kml')?.remove();
+    const p=+pg.dataset.page,sz=sizes[p];if(!sz)return;
+    const lay=document.createElement('div');lay.className='kml';
+    for(const it of MAN.values()){
+      if(it.p!==p||APPMAN.has(it.id))continue;        // gia' applicate: le disegna il server
+      const i=document.createElement('i');i.className='kb';i.dataset.k='m:'+it.id;
+      i.style.cssText=pct(it.r,sz);lay.appendChild(i);
+    }
+    for(const w of warn){
+      if(w.p!==p)continue;
+      let coperto=false;for(const it of MAN.values())if(it.p===p&&it.r&&ovl(w.r,it.r)>=0.5){coperto=true;break;}
+      if(coperto)continue;
+      const i=document.createElement('i');i.className='kw';i.title=tt('warn_tip');
+      i.dataset.p=p;i.dataset.r=JSON.stringify(w.r);i.dataset.ph=w.ph;
+      i.style.cssText=pct(w.r,sz);lay.appendChild(i);
+    }
+    pg.appendChild(lay);
+  });
+}
+
+/* Un'area di testo NON coperto: il server dice cosa c'e' sotto (parola intera, o niente) e si
+   chiede conferma con un piccolo riquadro sopra la pagina. */
+async function proposeArea(pg,rect,r0){
+  const p=+pg.dataset.page,sz=(OUT_DOC&&OUT_DOC.page_sizes||[])[p];
+  if(!sz||(!DOC&&!FILE))return;
+  const [x0,y0,x1,y1]=rect;
+  const pts=[(x0-r0.left)/r0.width*sz[0],(y0-r0.top)/r0.height*sz[1],
+             (x1-r0.left)/r0.width*sz[0],(y1-r0.top)/r0.height*sz[1]];
+  const prev=document.createElement('div');prev.className='kprev';prev.style.cssText=pct(pts,sz);pg.appendChild(prev);
+  const chip=document.createElement('div');chip.className='kchip';
+  const spot=r=>{                                    // sotto il rettangolo, o sopra se non c'e' posto
+    chip.style.left=Math.min(Math.max(r[0]/sz[0]*100,0),55)+'%';
+    if(r[3]/sz[1]<0.85){chip.style.top=`calc(${r[3]/sz[1]*100}% + 6px)`;chip.style.bottom='auto';}
+    else{chip.style.bottom=`calc(${(1-r[1]/sz[1])*100}% + 6px)`;chip.style.top='auto';}
+  };
+  spot(pts);chip.innerHTML='<span class="spin"></span> '+escapeHtml(tt('area_busy'));pg.appendChild(chip);
+  let d;
+  try{
+    const resp=await postDoc('/pdf/area',{p:String(p),r:JSON.stringify(pts)});
+    d=await resp.json();
+    if(!resp.ok){toast(d.error||tt('t_error'),false,4500);prev.remove();chip.remove();return;}
+  }catch(e){toast(tt('t_error')+': '+e.message,false);prev.remove();chip.remove();return;}
+  if(!chip.isConnected)return;                       // nel frattempo l'utente ha fatto altro
+  const parts=(d.parts&&d.parts.length)?d.parts:[{v:d.v,k:d.k,r:d.r}];
+  const multi=!d.empty&&parts.length>1;
+  const extra=[];                                   // un riquadro di anteprima per ogni pezzo
+  if(multi){prev.remove();for(const q of parts){const e=document.createElement('div');e.className='kprev';e.style.cssText=pct(q.r,sz);pg.appendChild(e);extra.push(e);}}
+  else prev.style.cssText=pct(d.r,sz);
+  spot(multi?parts[parts.length-1].r:d.r);
+  chip.innerHTML='';
+  const msg=document.createElement('span');
+  if(d.empty)msg.textContent=tt('area_empty');
+  else if(multi){const b=document.createElement('b');b.textContent=tt('area_ask1').slice(-1)+parts.slice(0,4).map(q=>q.v).join(' · ')+(parts.length>4?' …':'');
+    msg.append(T[L].area_ask_n(parts.length),b,tt('area_ask2'));}
+  else{const b=document.createElement('b');b.textContent=d.v;msg.append(tt('area_ask1'),b,tt('area_ask2'));}
+  const ok=document.createElement('button');ok.className='btn primary';ok.textContent=tt('area_cover');
+  const no=document.createElement('button');no.className='btn ghost';no.textContent=tt('area_cancel');
+  const clean=()=>{prev.remove();chip.remove();extra.forEach(e=>e.remove());};
+  ok.onclick=()=>{clean();addManual(d.empty?[{p,v:'',k:d.k,r:d.r}]:parts.map(q=>({p,v:q.v,k:q.k,r:q.r})));};
+  no.onclick=clean;
+  chip.append(msg,ok);
+  // stesso valore in altri punti del documento: un clic li copre tutti (un'area per occorrenza)
+  const occ=(!d.empty&&!multi&&d.all)||[];
+  if(occ.length>1){
+    const allb=document.createElement('button');allb.className='btn';allb.textContent=T[L].area_all(occ.length);
+    allb.onclick=()=>{clean();addManual(occ.map(o=>({p:o.p,v:d.v,k:o.k,r:o.r})));};
+    chip.append(allb);
+  }
+  chip.append(no);
+}
+
+/* lista "pagina per pagina": stessa selezione delle caselle, per chi preferisce spuntare */
+function renderOcc(d){
+  const box=$('occ'),occ=d.occurrences||[];
+  box.innerHTML='';show(box,occ.length>0);
+  if(!occ.length)return;
+  const h=document.createElement('div');h.className='occh';
+  h.innerHTML='<b>'+tt('occ_title')+'</b><span class="hint">'+tt('occ_hint')+'</span>';
+  box.appendChild(h);
+  const byPage={};for(const o of occ)(byPage[o.page]=byPage[o.page]||[]).push(o);
+  for(const [p,rows] of Object.entries(byPage)){
+    const g=document.createElement('div');g.className='occg';
+    const hd=document.createElement('div');hd.className='occp';hd.title=tt('occ_toggle');
+    const arrow=document.createElement('span');arrow.className='occa';
+    const t=document.createElement('span');t.className='occt';t.textContent=T[L].occ_page(+p+1);
+    const all=document.createElement('button');all.type='button';all.textContent=tt('occ_all');
+    all.onclick=e=>{e.stopPropagation();toggleKeys(rows.map(r=>kk(r.ph,r.page)));};
+    hd.append(arrow,t,all);g.appendChild(hd);
+    // chiusa di default; freccia su = aperta, giu = chiusa
+    const setOpen=on=>{g.classList.toggle('open',on);arrow.textContent=on?'▲':'▼';
+      on?OCC_OPEN.add(p):OCC_OPEN.delete(p);};
+    hd.onclick=()=>setOpen(!g.classList.contains('open'));
+    for(const r of rows){
+      const lab=document.createElement('label');lab.className='occr';
+      const c=document.createElement('input');c.type='checkbox';c.dataset.k=kk(r.ph,r.page);
+      c.checked=KEEP.has(c.dataset.k);
+      c.onchange=()=>{keepPush();c.checked?KEEP.add(c.dataset.k):KEEP.delete(c.dataset.k);refreshKeepUi();};
+      const k=document.createElement('span');k.className='k';k.style.color=colors(r.label).tx;k.textContent=r.ph;
+      const v=document.createElement('span');v.className='v';v.textContent=VALS[r.ph]||'';
+      const n=document.createElement('span');n.className='n';n.textContent='×'+r.n;
+      lab.append(c,k,v,n);g.appendChild(lab);
+    }
+    setOpen(OCC_OPEN.has(p));
+    box.appendChild(g);
+  }
+}
+
+function refreshKeepUi(){
+  drawManualLayer();
+  document.querySelectorAll('#pdfOutView .kb').forEach(i=>{
+    const k=i.dataset.k;
+    let inK,was;
+    if(isManKey(k)){                    // area a mano: "in chiaro" = tolta
+      const id=k.slice(2);inK=!MAN.has(id);was=!APPMAN.has(id);
+      i.title=tt(inK?'area_tip_off':(was?'area_tip_pend':'area_tip_on'));
+    }else{
+      inK=KEEP.has(k);was=APPLIED.has(k);
+      const [ph,p]=kSplit(k);i.title=T[L].keep_tip(ph,p+1,inK);
+    }
+    i.classList.toggle('pend-clear',inK&&!was);
+    i.classList.toggle('is-clear',inK&&was);
+    i.classList.toggle('pend-red',!inK&&was);
+  });
+  document.querySelectorAll('#occ input[data-k]').forEach(c=>{c.checked=KEEP.has(c.dataset.k);});
+  updateKeepBar();
+}
+function updateKeepBar(){
+  const bar=$('keepBar');if(!bar)return;
+  const n=keepChanges();
+  show(bar,n>0);
+  $('keepBack').disabled=!UNDO.length;$('keepFwd').disabled=!REDO.length;
+  bar.classList.toggle('dirty',n>0);
+  $('keepMsg').textContent=n>0?T[L].keep_dirty(n):'';
+  show($('keepApply'),n>0);show($('keepUndo'),n>0);
+}
+
 /* ================================ tabs ================================ */
 function showTab(n){
   $('tab1').classList.toggle('on',n===1);$('tab2').classList.toggle('on',n===2);
   $('pane1').classList.toggle('on',n===1);$('pane2').classList.toggle('on',n===2);
 }
+
+/* ===== divisorio fra "Documento" e "Risultato": si trascina per dare spazio a un lato ===== */
+(function(){
+  const sp=$('splitter'),ws=sp&&sp.parentNode;if(!sp)return;
+  let cur=0.5;
+  const set=r=>{
+    cur=Math.min(.8,Math.max(.2,r));
+    // fr sommano a 2: con somma < 1 le colonne non occuperebbero tutto lo spazio libero
+    ws.style.setProperty('--wl',(cur*2)+'fr');ws.style.setProperty('--wr',((1-cur)*2)+'fr');
+  };
+  // parte SEMPRE a meta' e meta': la posizione trascinata vale solo finche' l'app e' aperta
+  sp.onpointerdown=e=>{
+    e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add('drag');
+    const mv=ev=>{const b=ws.getBoundingClientRect();set((ev.clientX-b.left-8)/(b.width-16));};
+    const up=()=>{sp.classList.remove('drag');
+      sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up);};
+    sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
+  };
+  sp.ondblclick=()=>{cur=.5;ws.style.removeProperty('--wl');ws.style.removeProperty('--wr');};
+  sp.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();set(cur+(e.key==='ArrowLeft'?-.03:.03));}};
+})();
+
+/* ===== risultato a tutto schermo: la scheda stessa diventa un overlay (caselle, barra e
+   pulsanti restano quelli di sempre) ===== */
+function toggleBig(force){
+  const c=$('outCard'),on=force===undefined?!c.classList.contains('big'):force;
+  if(on&&VIEW!=='pdf'){setView('pdf');if(VIEW!=='pdf')return;}   // senza risultato setView avvisa e resta com'e'
+  c.classList.toggle('big',on);
+  document.body.style.overflow=on?'hidden':'';
+  $('bigBtn').title=tt(on?'big_close_t':'big_t');
+  $('bigIco').innerHTML=on?'<path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/>'
+    :'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if($('outCard').classList.contains('big'))toggleBig(false);
+});
 
 /* ================== documento caricato (colonna sinistra) ==================
    PDF e immagini vanno a /preview: il server li tiene in memoria (le immagini
@@ -1020,7 +1437,8 @@ function setSrcView(v){
 function updateDrop(){show($('drop'),!$('src').value&&!FILE&&document.activeElement!==$('src'));}
 
 function resetDoc(){
-  FILE=null;DOC=null;OCR_BOXES={};OUT_DOC=null;
+  FILE=null;DOC=null;OCR_BOXES={};OUT_DOC=null;KEEP=new Set();APPLIED=new Set();VALS={};UNDO=[];REDO=[];OCC_OPEN=new Set();
+  MAN=new Map();APPMAN=new Map();MANALL=new Map();
   $('pdf').value='';$('pdfSrcView').innerHTML='';$('pdfSrcView').classList.remove('show-ocr');
   show($('srcTabs'),false);show($('ocrWarn'),false);setOcr(null);
   renderFileBar();setSrcView('text');
@@ -1157,7 +1575,8 @@ function renderFileBar(){
 }
 
 /* ================================ analyze ================================ */
-async function run(){
+async function run(keepMode){
+  keepMode=keepMode===true;   // onclick passa l'evento: solo `true` esplicito vuol dire "Applica"
   const text=$('src').value.trim();
   if(!FILE&&!text){toast(tt('t_need_input'),false);return;}
   const go=$('go');go.disabled=true;const old=go.innerHTML;
@@ -1167,6 +1586,11 @@ async function run(){
     // override della UI. Se /settings non ha risposto non mandiamo nulla: comanda il server.
     const excl=TAGS_LOADED?[...EXCL]:null;
     const extra=excl?{exclude_tags:excl.join(','),include_mapping:MAPPING?'1':'0'}:{};
+    // ripristino per pagina: un'analisi "nuova" riparte da zero, "Applica" rimanda la selezione
+    const kp=keepMode?new Set(KEEP):new Set();
+    const mp=keepMode?new Map(MAN):new Map();
+    if(kp.size)extra.keep=keepJson(kp);
+    if(mp.size)extra.manual=manJson(mp);
     let resp;
     if(FILE)resp=await postDoc('/analyze',extra);
     else{const body={text};if(excl){body.exclude_tags=excl;body.include_mapping=MAPPING;}
@@ -1175,10 +1599,14 @@ async function run(){
     if(!resp.ok){toast(d.error||tt('t_error'),false,4500);return;}
     if(d.source_text&&FILE)$('src').value=d.source_text;
     DATA=d;off.clear();
+    APPLIED=kp;APPMAN=mp;UNDO=[];REDO=[];
+    if(!keepMode){KEEP=new Set();VALS={};OCC_OPEN=new Set();MAN=new Map();MANALL=new Map();}
+    if(d.manual_unresolved&&d.manual_unresolved.length)toast(T[L].area_unres(d.manual_unresolved.length),false,6000);
+    Object.assign(VALS,d.mapping||{});
     // senza dizionario non tocchiamo MAP ne' il localStorage: nessuna chiave nuova nasce
     if(d.mapping_enabled!==false){MAP=d.mapping;try{localStorage.setItem('pii_map',JSON.stringify(MAP));}catch(e){}}
     render();
-    toast(T[L].pii_found(d.n_entities,d.n_unique));
+    if(!keepMode)toast(T[L].pii_found(d.n_entities,d.n_unique));
   }catch(e){toast(tt('t_error')+': '+e.message,false);}
   finally{go.disabled=false;go.innerHTML=old;}
 }
@@ -1244,13 +1672,14 @@ function render(keepPdf){
       `<td><span class="chip" style="cursor:default"><span class="sw" style="background:${c.bd}"></span>${escapeHtml(lab)}</span></td>`;
     rows.appendChild(tr);}
   $('ulock').textContent=keys.length?T[L].dict_n(keys.length):'';
+  renderOcc(d);updateKeepBar();
   if(!keepPdf&&VIEW==='pdf')setView('pdf');
 }
 
 /* ================== viste a destra: evidenziato | testo | PDF censurato ================== */
 async function setView(v){
   if(v==='pdf'&&!DATA&&!FILE&&!$('src').value.trim()){toast(tt('t_need_anon'),false);return;}
-  VIEW=v;
+  VIEW=v;updateKeepBar();
   $('vPrev').classList.toggle('on',v==='prev');$('vText').classList.toggle('on',v==='text');
   $('vPdf').classList.toggle('on',v==='pdf');
   show($('viewPrev'),v==='prev');show($('anon'),v==='text');show($('pdfOutView'),v==='pdf');
@@ -1261,7 +1690,7 @@ async function setView(v){
   if(VIEW!=='pdf')return;
   if(!d){setView('prev');return;}
   renderPages($('pdfOutView'),d);
-  if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped),false,9000);
+  if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped)+' '+tt('warn_hint'),false,11000);
 }
 
 /* Genera UNA volta il PDF anonimizzato e lo lascia sul server: la stessa copia serve
@@ -1278,7 +1707,10 @@ function buildOutPdf(){
     try{
       if(OCR_JOB)await OCR_JOB;
       let resp;
-      if(FILE)resp=await postDoc('/pdf/preview',excl?{exclude_tags:excl.join(',')}:{});
+      const ex=excl?{exclude_tags:excl.join(',')}:{};
+      if(APPLIED.size)ex.keep=keepJson(APPLIED);          // stessa decisione dell'analisi: PDF e testo allineati
+      if(APPMAN.size)ex.manual=manJson(APPMAN);
+      if(FILE)resp=await postDoc('/pdf/preview',ex);
       else{const body={text};if(excl)body.exclude_tags=excl;
         resp=await fetch('/pdf/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
       const d=await resp.json();
@@ -1292,8 +1724,10 @@ function buildOutPdf(){
 
 /* ================================ copia / download ================================ */
 $('copy').onclick=()=>{if(!DATA){toast(tt('t_need_anon'),false);return;}
+  if(keepDirty()){toast(tt('keep_pending'),false,5000);return;}
   navigator.clipboard.writeText(DATA.anonymized_text).then(()=>toast(tt('t_copied')));};
 $('dl').onclick=()=>{if(!DATA||!Object.keys(MAP).length){toast(tt('t_nothing_dl'),false);return;}
+  if(keepDirty()){toast(tt('keep_pending'),false,5000);return;}
   const blob=new Blob([JSON.stringify(MAP,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='dizionario_anonimizzazione.json';a.click();URL.revokeObjectURL(a.href);
@@ -1303,6 +1737,7 @@ $('dl').onclick=()=>{if(!DATA||!Object.keys(MAP).length){toast(tt('t_nothing_dl'
    scansionate), oppure PDF ricostruito dal testo. Se lo si e' gia' guardato nella
    vista "PDF censurato" il file esiste gia' sul server: si scarica quello. */
 $('dlpdf').onclick=async()=>{
+  if(keepDirty()){toast(tt('keep_pending'),false,5000);return;}
   const btn=$('dlpdf');btn.disabled=true;const old=btn.innerHTML;
   btn.innerHTML='<span class="spin"></span> '+tt('t_pdf_making');
   try{
@@ -1313,7 +1748,7 @@ $('dlpdf').onclick=async()=>{
     a.download=d.filename||'documento_anonimizzato.pdf';a.click();
     // residui = valori ancora leggibili nell'output; saltati = troppo corti per essere
     // cercati senza devastare il documento. Entrambi restano IN CHIARO.
-    if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped),false,9000);
+    if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped)+' '+tt('warn_hint'),false,11000);
     else toast(tt('t_pdf_ok'));
   }finally{btn.disabled=false;btn.innerHTML=old;}
 };
