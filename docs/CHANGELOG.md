@@ -12,8 +12,8 @@ server né ai formati: con un PDF di molte pagine la scheda "Risultato" era trop
 leggere i riquadri.
 
 - **Divisorio** fra Documento e Risultato (`#splitter`): si trascina, si muove con le frecce
-  sinistra/destra, doppio clic = metà e metà. La proporzione (20%–80%) resta fra una sessione e
-  l'altra in `localStorage`. Sotto i 960 px di larghezza le schede si impilano e il divisorio sparisce.
+  sinistra/destra, doppio clic = metà e metà. All'avvio parte sempre a metà e metà: la
+  posizione (20%–80%) vale finché l'app è aperta e non viene salvata. Sotto i 960 px di larghezza le schede si impilano e il divisorio sparisce.
 - **Tutto schermo**: il pulsante in alto a destra della scheda Risultato la porta a tutto schermo
   (`.card.big`); si chiude con Esc o con lo stesso pulsante. Senza un risultato da mostrare non fa niente.
 

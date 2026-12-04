@@ -132,8 +132,8 @@ modelli in `models/<versione>/`, artefatti dei run in `experiments/<run>/`, doc 
 - **Preferenze di anonimizzazione** → `prefs.json` nella config dir (`EXCLUDED_TAGS`,
   `MAPPING_ENABLED`, `OCR_MODE`, `OCR_PRESET`, `OCR_REDACT_SEALS`; env `PII_OCR`, `PII_OCR_PRESET`). File **separato da `config.json`** perché Tauri riscrive quest'ultimo per
   intero quando si cambia porta dallo splash. Precedenza: campo nella richiesta > CLI > env > file.
-- **UI**: divisorio trascinabile fra Documento e Risultato (`#splitter`, `--wl/--wr`, salvato in
-  localStorage), pulsante per aprire il Risultato a tutto schermo (`.card.big`, Esc chiude).
+- **UI**: divisorio trascinabile fra Documento e Risultato (`#splitter`, `--wl/--wr`, parte sempre
+  al centro: la posizione non si salva), pulsante per aprire il Risultato a tutto schermo (`.card.big`, Esc chiude).
 - **Tag disattivabili**: i tag deselezionati vengono rilevati ma **non** sostituiti (restano in
   chiaro) — serve a confrontare gli importi o a tenere età/sesso in un caso clinico. Env
   `PII_EXCLUDE_TAGS`, campo `exclude_tags`. UI: icona 🏷️ nell'header → legenda dei 23 tag con

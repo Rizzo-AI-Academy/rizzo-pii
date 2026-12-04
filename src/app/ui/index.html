@@ -1009,23 +1009,21 @@ function showTab(n){
 (function(){
   const sp=$('splitter'),ws=sp&&sp.parentNode;if(!sp)return;
   let cur=0.5;
-  const set=(r,save)=>{
+  const set=r=>{
     cur=Math.min(.8,Math.max(.2,r));
     // fr sommano a 2: con somma < 1 le colonne non occuperebbero tutto lo spazio libero
     ws.style.setProperty('--wl',(cur*2)+'fr');ws.style.setProperty('--wr',((1-cur)*2)+'fr');
-    if(save){try{localStorage.setItem('pii_split',String(cur));}catch(e){}}
   };
-  try{const s=parseFloat(localStorage.getItem('pii_split'));if(s>0)set(s);}catch(e){}
+  // parte SEMPRE a meta' e meta': la posizione trascinata vale solo finche' l'app e' aperta
   sp.onpointerdown=e=>{
     e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add('drag');
-    const mv=ev=>{const b=ws.getBoundingClientRect();set((ev.clientX-b.left-8)/(b.width-16),false);};
-    const up=()=>{sp.classList.remove('drag');set(cur,true);
+    const mv=ev=>{const b=ws.getBoundingClientRect();set((ev.clientX-b.left-8)/(b.width-16));};
+    const up=()=>{sp.classList.remove('drag');
       sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up);};
     sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
   };
-  sp.ondblclick=()=>{cur=.5;ws.style.removeProperty('--wl');ws.style.removeProperty('--wr');
-    try{localStorage.removeItem('pii_split');}catch(e){}};
-  sp.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();set(cur+(e.key==='ArrowLeft'?-.03:.03),true);}};
+  sp.ondblclick=()=>{cur=.5;ws.style.removeProperty('--wl');ws.style.removeProperty('--wr');};
+  sp.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();set(cur+(e.key==='ArrowLeft'?-.03:.03));}};
 })();
 
 /* ===== risultato a tutto schermo: la scheda stessa diventa un overlay (caselle, barra e
