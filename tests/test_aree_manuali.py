@@ -145,6 +145,93 @@ class AreeManuali(unittest.TestCase):
         res = pdf_export.resolve_area(pdf, 0, [r.x0 - 1, r.y0, (r.x0 + r.x1) / 2, r.y1])
         self.assertEqual(res["v"], "Rossi")
 
+    def _area_di(self, pdf, pno, cosa, n=0):
+        with fitz.open(stream=pdf, filetype="pdf") as d:
+            r = d[pno].search_for(cosa)[n]
+        return pdf_export.resolve_area(pdf, pno, [r.x0 - 1, r.y0, r.x1 + 1, r.y1])
+
+    def test_all_elenca_le_occorrenze_su_piu_righe_e_pagine(self):
+        pdf = _pdf(["Anna e Luca e Anna", "niente qui", "Anna di nuovo"])
+        res = self._area_di(pdf, 2, "Anna")
+        self.assertEqual((res["v"], res["k"]), ("Anna", 0))      # campi di sempre intatti
+        self.assertEqual([(o["p"], o["k"]) for o in res["all"]], [(0, 0), (0, 1), (2, 0)])
+        for o in res["all"]:
+            self.assertEqual(len(o["r"]), 4)
+
+    def test_all_con_una_sola_occorrenza(self):
+        res = self._area_di(_pdf(["Il signor Verdi abita qui", "altra pagina"]), 0, "Verdi")
+        self.assertEqual(len(res["all"]), 1)
+
+    def test_all_vuoto_se_il_valore_e_troppo_corto(self):
+        res = self._area_di(_pdf(["Il codice 7 e 7 ancora 7"]), 0, "7", 1)
+        self.assertEqual(res["v"], "7")
+        self.assertEqual(res["all"], [])
+
+    def test_all_rispetta_i_confini_di_parola(self):
+        res = self._area_di(_pdf(["Rossi e Rossini e Rossi"]), 0, "Rossi")
+        self.assertEqual([o["k"] for o in res["all"]], [0, 1])   # Rossini non conta
+
+    def test_all_con_gli_item_copre_ogni_occorrenza(self):
+        """Gli item {p,v,k} costruiti da `all` fanno coprire davvero tutte le occorrenze."""
+        pdf = _pdf(["Anna e Luca e Anna", "Anna di nuovo"])
+        res = self._area_di(pdf, 0, "Anna")
+        covers = [{"id": "m%d" % i, "p": o["p"], "v": "Anna", "k": o["k"], "label": "[MANUAL_1]"}
+                  for i, o in enumerate(res["all"])]
+        out, rep = pdf_export.redact_pdf(pdf, {}, covers=covers)
+        for t in _testi(out):
+            self.assertNotIn("Anna", t)
+            self.assertIn("MANUAL", t)
+
+    def test_all_pagina_ruotata_rettangoli_come_vista(self):
+        pdf = _pdf(["Anna e Anna"], rotazione=90)
+        with fitz.open(stream=pdf, filetype="pdf") as d:
+            vista = d[0].search_for("Anna")[0] * d[0].rotation_matrix
+        vista.normalize()
+        res = pdf_export.resolve_area(pdf, 0, [vista.x0 - 1, vista.y0 - 1, vista.x1 + 1, vista.y1 + 1])
+        self.assertEqual(len(res["all"]), 2)
+        a = fitz.Rect(res["all"][0]["r"])
+        self.assertTrue(abs(a.x0 - vista.x0) < 3 and abs(a.y0 - vista.y0) < 3)
+
+    def _tabella(self):
+        """Tre righe: etichetta a sinistra, un numero a destra (come una tabella)."""
+        doc = fitz.open()
+        pg = doc.new_page(width=595, height=842)
+        for i, (nome, num) in enumerate([("Componente UR1", "0,05"), ("Componente UR2", "0,68"),
+                                         ("Componente UR3", "2,73")]):
+            pg.insert_text((60, 100 + 20 * i), nome, fontsize=12)
+            pg.insert_text((480, 100 + 20 * i), num, fontsize=12)
+        out = doc.tobytes()
+        doc.close()
+        return out
+
+    def test_area_su_colonna_di_numeri_da_un_pezzo_per_numero(self):
+        """Il rettangolo alto e stretto sulla colonna dei numeri NON copre le righe intere."""
+        pdf = self._tabella()
+        res = pdf_export.resolve_area(pdf, 0, [470, 85, 530, 145])
+        self.assertFalse(res["empty"])
+        self.assertEqual([p["v"] for p in res["parts"]], ["0,05", "0,68", "2,73"])
+        for part in res["parts"]:
+            x0, _y0, x1, _y1 = part["r"]
+            self.assertGreaterEqual(x0, 470)            # solo il numero, mai l'etichetta
+            self.assertLess(x1 - x0, 60)
+        self.assertEqual(res["v"], "0,05")              # primo pezzo anche in alto
+
+    def test_area_su_un_solo_numero_resta_un_pezzo(self):
+        pdf = self._tabella()
+        res = pdf_export.resolve_area(pdf, 0, [470, 105, 530, 120])
+        self.assertEqual([p["v"] for p in res["parts"]], ["0,68"])
+
+    def test_area_troppo_grande_chiede_un_rettangolo_piu_piccolo(self):
+        doc = fitz.open()
+        pg = doc.new_page(width=595, height=842)
+        for i in range(pdf_export.MAX_AREA_PARTS + 5):
+            pg.insert_text((60, 20 + 12 * i), "uno", fontsize=8)
+            pg.insert_text((300, 20 + 12 * i), "due", fontsize=8)
+        pdf = doc.tobytes()
+        doc.close()
+        with self.assertRaises(pdf_export.PdfError):
+            pdf_export.resolve_area(pdf, 0, [0, 0, 595, 842])
+
     def test_resolve_area_vuota(self):
         pdf = _pdf(["Testo in alto"])
         res = pdf_export.resolve_area(pdf, 0, [300, 600, 400, 700])

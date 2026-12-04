@@ -14,6 +14,49 @@ tratteggiato, selezione), le etichette `[TIPO_n]`, `[MANUAL_n]`, `[AREA]`, i ges
 (clic, trascina, Maiusc+trascina, Ctrl+rotella) e le scorciatoie da tastiera. I testi stanno in
 `T.it.help` / `T.en.help`.
 
+## 2026-12-04 — «Copri tutte le occorrenze» nell'area a mano (`pdf_export.py`, `app.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Caso d'uso: il modello non riconosce un
+valore (un cognome) in un punto; selezionandolo con un'area, un clic lo copre in **tutto** il
+documento invece che solo lì.
+
+- **Server.** `POST /pdf/area` ritorna in più `all`: `[{p, k, r}]`, una voce per ogni occorrenza del
+  valore in tutte le pagine (stesso `loose_pattern` e stesso numero d'ordine `k` di `analyze`; pagine
+  OCR col testo OCR; `r` come vista, anche su pagine ruotate). `all` è vuoto se il valore è troppo
+  corto (`_too_noisy`) o se l'area dà più pezzi; tetto 300 occorrenze. `v`, `k`, `r`, `parts` invariati.
+- **UI.** Nel riquadro di conferma, se le occorrenze sono più di una, secondo pulsante «Copri tutte
+  le occorrenze (N)»: aggiunge un'area per occorrenza con un solo passo di Indietro/Avanti.
+- **Test.** 6 nuovi in `tests/test_aree_manuali.py` (più righe e pagine, una sola occorrenza, valore
+  troppo corto, confini di parola, copertura reale, pagina ruotata).
+
+---
+
+## 2026-12-04 — Aree a mano precise sulle tabelle; Indietro/Avanti come icone (`pdf_export.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia alle aree a mano (voce qui sotto).
+
+- **Un pezzo per valore.** Trascinando su più celle di una tabella l'area copriva tutto il testo
+  fra la prima e l'ultima cella toccata, cioè righe intere. `area_selections` ora divide in pezzi
+  quando fra due caratteri c'è altro testo, un a capo o un vuoto largo (oltre ~1,5 altezze di
+  carattere): una colonna di numeri dà un pezzo per numero (massimo 50, oltre si chiede un'area più
+  piccola). `POST /pdf/area` ritorna anche `parts` ([{v, k, r}]); `v`, `k`, `r` restano il primo pezzo.
+- **UI.** Indietro/Avanti diventano due icone ad arco a sinistra del pulsante schermo intero; la
+  barra col suggerimento sopra il PDF compare solo quando ci sono modifiche da applicare.
+- **Test.** 3 nuovi in `tests/test_aree_manuali.py`.
+
+---
+
+## 2026-12-03 — Divisorio trascinabile e Risultato a tutto schermo (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia, nessun cambio al
+server né ai formati: con un PDF di molte pagine la scheda "Risultato" era troppo stretta per
+leggere i riquadri.
+
+- **Divisorio** fra Documento e Risultato (`#splitter`): si trascina, si muove con le frecce
+  sinistra/destra, doppio clic = metà e metà. All'avvio parte sempre a metà e metà: la
+  posizione (20%–80%) vale finché l'app è aperta e non viene salvata. Sotto i 960 px di larghezza le schede si impilano e il divisorio sparisce.
+- **Tutto schermo**: il pulsante in alto a destra della scheda Risultato la porta a tutto schermo
+  (`.card.big`); si chiude con Esc o con lo stesso pulsante. Senza un risultato da mostrare non fa niente.
 ## 2026-12-03 — PDF censurato: valori rimasti in chiaro in giallo e aree coperte a mano (`app.py`, `pdf_export.py`, `ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia al ripristino per pagina

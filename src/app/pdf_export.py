@@ -218,11 +218,17 @@ def _wordch(ch):
     return ch.isalnum() or ch == "_"
 
 
-def area_selection(text, boxes, rect, min_frac=0.4):
-    """Testo dentro `rect` (stesse coordinate di `boxes`): i caratteri coperti per almeno
-    `min_frac`, estesi a parole intere. Ritorna (valore, k, inizio, fine) con k = numero
-    d'ordine di quell'occorrenza fra quelle dello stesso valore nella pagina (0-based),
-    oppure None se sotto il rettangolo non c'e' testo."""
+MAX_AREA_PARTS = 50        # un trascinamento che tocca piu' pezzi e' troppo: si chiede un'area piu' piccola
+
+
+def area_selections(text, boxes, rect, min_frac=0.4):
+    """Testo dentro `rect` (stesse coordinate di `boxes`), un valore per ogni PEZZO: i
+    caratteri coperti per almeno `min_frac`, estesi a parole intere. Due caratteri toccati
+    restano nello stesso pezzo solo se fra loro c'e' soltanto uno spazio normale (niente altro
+    testo, niente a capo, niente vuoto largo): in una tabella
+    il rettangolo trascinato su una colonna di numeri da' un pezzo per numero, non una riga
+    intera. Ritorna [(valore, k, inizio, fine)], k = numero d'ordine di quell'occorrenza
+    fra quelle dello stesso valore nella pagina (0-based); [] se non c'e' testo."""
     hit = []
     for i, b in enumerate(boxes):
         if b is None or b.is_empty:
@@ -232,27 +238,93 @@ def area_selection(text, boxes, rect, min_frac=0.4):
         if not inter.is_empty and inter.get_area() >= min_frac * b.get_area():
             hit.append(i)
     if not hit:
-        return None
-    a, z = hit[0], hit[-1] + 1
-    while a > 0 and _wordch(text[a - 1]) and _wordch(text[a]):
-        a -= 1
-    while z < len(text) and _wordch(text[z]) and _wordch(text[z - 1]):
-        z += 1
-    while a < z and text[a].isspace():
-        a += 1
-    while z > a and text[z - 1].isspace():
-        z -= 1
-    if a >= z:
-        return None
-    value = re.sub(r"\s+", " ", text[a:z]).strip()
-    if not value or len(value) > MAX_MANUAL_LEN:
-        return None
-    starts = [m.start() for m in loose_pattern(value).finditer(text)]
-    k = min(range(len(starts)), key=lambda i: abs(starts[i] - a)) if starts else 0
-    return value, k, a, z
+        return []
+    runs = [[hit[0], hit[0] + 1]]
+    for prev, i in zip(hit, hit[1:]):
+        gap = text[prev + 1:i]
+        pb, nb = boxes[prev], boxes[i]
+        # nuovo pezzo se: c'e' altro testo in mezzo, si va a capo, o c'e' un vuoto largo
+        # (due celle di tabella nella stessa riga) piu' di ~1,5 altezze di carattere
+        if gap.strip() or "\n" in gap or nb.x0 - pb.x1 > 1.5 * max(pb.height, nb.height):
+            runs.append([i, i + 1])
+        else:
+            runs[-1][1] = i + 1
+    spans = []
+    for a, z in runs:
+        while a > 0 and _wordch(text[a - 1]) and _wordch(text[a]):
+            a -= 1
+        while z < len(text) and _wordch(text[z]) and _wordch(text[z - 1]):
+            z += 1
+        while a < z and text[a].isspace():
+            a += 1
+        while z > a and text[z - 1].isspace():
+            z -= 1
+        if a >= z:
+            continue
+        if spans and a <= spans[-1][1]:          # l'estensione a parola intera li ha uniti
+            spans[-1][1] = max(spans[-1][1], z)
+        else:
+            spans.append([a, z])
+    out = []
+    for a, z in spans:
+        value = re.sub(r"\s+", " ", text[a:z]).strip()
+        if not value or len(value) > MAX_MANUAL_LEN:
+            continue
+        starts = [m.start() for m in loose_pattern(value).finditer(text)]
+        k = min(range(len(starts)), key=lambda i: abs(starts[i] - a)) if starts else 0
+        out.append((value, k, a, z))
+    if len(out) > MAX_AREA_PARTS:
+        raise PdfError("Troppi pezzi di testo sotto l'area (piu' di %d): disegnane una piu' piccola."
+                       % MAX_AREA_PARTS)
+    return out
 
 
-def resolve_area(pdf_bytes, pno, rect, ocr_page=None):
+def area_selection(text, boxes, rect, min_frac=0.4):
+    """Il primo pezzo di area_selections (o None): (valore, k, inizio, fine)."""
+    sels = area_selections(text, boxes, rect, min_frac)
+    return sels[0] if sels else None
+
+
+MAX_ALL_OCCURRENCES = 300  # tetto alle occorrenze elencate per "copri tutte"
+
+
+def _union_view(rects, back):
+    union = fitz.Rect(rects[0])
+    for q in rects[1:]:
+        union |= q
+    if back:
+        union = (union * back).normalize()
+    return [round(c, 1) for c in (union.x0, union.y0, union.x1, union.y1)]
+
+
+def _find_all(doc, value, ocr_pages):
+    """Tutte le occorrenze di `value` in tutte le pagine, come le conta app.analyze per i
+    valori a mano (loose_pattern sul testo di pagina): [{"p", "k", "r"}], r = rettangolo
+    come visto. Una pagina letta dall'OCR usa il testo OCR, le altre il layer di testo."""
+    pat = loose_pattern(value)
+    out = []
+    if pat is None:
+        return out
+    for pno in range(len(doc)):
+        ocr = (ocr_pages or {}).get(pno)
+        if ocr is not None:
+            text, boxes = _ocr_char_index(ocr)
+            back = None
+        else:
+            page = doc[pno]
+            text, boxes = _page_char_index(page)
+            back = page.rotation_matrix if page.rotation else None
+        for k, m in enumerate(pat.finditer(text)):
+            rects = _match_rects(boxes, m)
+            if not rects:
+                continue
+            out.append({"p": pno, "k": k, "r": _union_view(rects, back)})
+            if len(out) >= MAX_ALL_OCCURRENCES:
+                return out
+    return out
+
+
+def resolve_area(pdf_bytes, pno, rect, ocr_page=None, ocr_pages=None):
     """Cosa c'e' sotto un rettangolo disegnato dall'utente sulla pagina `pno`.
     `rect` e' in punti della pagina COME VISTA (quella dell'anteprima). Ritorna
     {"empty": bool, "v": testo, "k": numero d'ordine, "r": [x0, y0, x1, y1] come vista}.
@@ -272,24 +344,36 @@ def resolve_area(pdf_bytes, pno, rect, ocr_page=None):
         if ocr_page is not None:           # coordinate OCR = pagina come vista
             text, boxes = _ocr_char_index(ocr_page)
             back = None
-            sel = area_selection(text, boxes, view)
+            sels = area_selections(text, boxes, view)
         else:                              # layer di testo: coordinate "dritte"
             text, boxes = _page_char_index(page)
             back = page.rotation_matrix if page.rotation else None
             r = (view * page.derotation_matrix).normalize() if back else view
-            sel = area_selection(text, boxes, r)
-        if sel is None:
-            return {"empty": True, "v": "", "k": 0,
+            sels = area_selections(text, boxes, r)
+        if not sels:
+            return {"empty": True, "v": "", "k": 0, "parts": [],
                     "r": [round(c, 1) for c in (view.x0, view.y0, view.x1, view.y1)]}
-        value, k, a, z = sel
-        rects = _span_rects(boxes, a, z)
-        union = fitz.Rect(rects[0])
-        for q in rects[1:]:
-            union |= q
-        if back:
-            union = (union * back).normalize()
-        return {"empty": False, "v": value, "k": k,
-                "r": [round(c, 1) for c in (union.x0, union.y0, union.x1, union.y1)]}
+        parts = []
+        for value, k, a, z in sels:
+            rects = _span_rects(boxes, a, z)
+            union = fitz.Rect(rects[0])
+            for q in rects[1:]:
+                union |= q
+            if back:
+                union = (union * back).normalize()
+            parts.append({"v": value, "k": k,
+                          "r": [round(c, 1) for c in (union.x0, union.y0, union.x1, union.y1)]})
+        # "all": tutte le occorrenze del valore nel documento (per "copri tutte"); solo se
+        # il valore e' uno solo e abbastanza lungo da non coprire mezzo documento
+        occ = []
+        if len(parts) == 1 and not _too_noisy(parts[0]["v"]):
+            pages = dict(ocr_pages or {})
+            if ocr_page is not None:
+                pages[pno] = ocr_page
+            occ = _find_all(doc, parts[0]["v"], pages)
+        # primo pezzo anche al livello alto: chi legge solo {v, k, r} continua a funzionare
+        return {"empty": False, "v": parts[0]["v"], "k": parts[0]["k"], "r": parts[0]["r"],
+                "parts": parts, "all": occ}
 
 
 def _occurrence_rects(text, boxes, value, k):
