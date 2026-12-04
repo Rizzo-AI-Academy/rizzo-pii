@@ -252,6 +252,47 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   .pdfbusy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;
            color:var(--muted);font-size:13px;font-weight:600;text-align:center}
   .pdfbusy .spin{width:22px;height:22px;color:var(--brand)}
+  /* ripristino per pagina: caselle cliccabili sopra le pagine del PDF censurato */
+  .pdfview .pg.kbp{cursor:crosshair;user-select:none;touch-action:none}
+  .kbl{position:absolute;inset:0;pointer-events:none}
+  .kb{position:absolute;pointer-events:auto;cursor:pointer;border-radius:2px;box-sizing:border-box}
+  .kb:hover{outline:2px solid var(--brand)}
+  .kb:not(.is-clear):not(.pend-clear):hover::after{content:"\00d7";position:absolute;right:-7px;top:-9px;width:16px;height:16px;
+        border-radius:50%;background:var(--brand);color:#fff;font:700 12px/16px system-ui,sans-serif;text-align:center}
+  .kb.pend-clear{background:rgba(34,160,90,.30);outline:2px dashed #1f9d57}
+  .kb.is-clear{background:rgba(34,160,90,.10);outline:2px dashed #1f9d57}
+  .kb.pend-red{background:rgba(124,58,158,.55);outline:2px dashed var(--brand)}
+  .kband{position:absolute;border:1.5px solid var(--brand);background:rgba(124,58,158,.14);pointer-events:none;z-index:2}
+  .keepbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:7px 12px;border-bottom:1px solid var(--line);
+           background:var(--sunken);font-size:12px;color:var(--muted)}
+  .keepbar.dirty{background:var(--brand-soft);color:var(--ink);font-weight:600}
+  .keepbar .grow{flex:1}
+  .keepbar .btn{padding:4px 12px;font-size:12px}
+  .occ{margin:12px 0}
+  .occh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+  .occg{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+  .occp{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--sunken);
+        font-weight:700;font-size:12px;cursor:pointer;user-select:none}
+  .occp .occt{flex:1}
+  .occp .occa{font-size:10px;color:var(--muted);width:14px;text-align:center}
+  .occg:not(.open) .occr{display:none}
+  .occp button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;
+               padding:2px 10px;font:inherit;font-size:11px;cursor:pointer}
+  .occr{display:flex;gap:10px;align-items:center;padding:5px 10px;font-size:12.5px;border-top:1px solid var(--line);cursor:pointer}
+  .occr .k{font-weight:700;font-family:ui-monospace,Consolas,monospace}
+  .occr .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+  .occr .n{color:var(--muted)}
+  /* valori rimasti in chiaro (giallo) e aree scelte a mano (strato sopra le pagine) */
+  .kml{position:absolute;inset:0;pointer-events:none}
+  .kw{position:absolute;pointer-events:auto;cursor:pointer;border-radius:2px;box-sizing:border-box;
+      background:rgba(250,204,21,.42);outline:2px solid #eab308}
+  .kw:hover{background:rgba(250,204,21,.7)}
+  .kprev{position:absolute;border:2px dashed var(--brand);background:rgba(124,58,158,.18);pointer-events:none;z-index:2}
+  .kchip{position:absolute;z-index:3;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(320px,90%);
+         background:var(--surface);color:var(--ink);border:1px solid var(--brand);border-radius:10px;padding:6px 8px;
+         font-size:12px;line-height:1.35;box-shadow:0 6px 18px rgba(20,16,30,.3);cursor:default}
+  .kchip b{font-weight:700;overflow-wrap:anywhere}
+  .kchip .btn{padding:3px 10px;font-size:12px}
 
   /* ============================ summary / dictionary ============================ */
   .dict{margin-top:16px}
@@ -355,6 +396,80 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   #toast.ok::before{content:"✓";color:#6ee7a8;font-weight:800}
   #toast.bad::before{content:"!";color:#1c1828;background:#f2b45f;border-radius:50%;width:17px;height:17px;
                      display:grid;place-items:center;font-size:12px;font-weight:900;flex:none}
+  /* documento singolo / multiplo: schede, menu a tendina, overlay di selezione */
+  .seg.modes{min-width:0}
+  .seg.modes button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .seg.modes .cnt{background:var(--brand-soft);color:var(--brand);border-radius:999px;font-size:11px;line-height:16px;
+                  min-width:16px;padding:0 5px;text-align:center;font-weight:700}
+  .seg.modes .cnt[hidden],.car[hidden]{display:none}
+  .car{display:inline-flex;align-items:center;margin-left:1px}
+  .car .i{width:13px;height:13px}
+  .ddmenu{position:absolute;z-index:50;min-width:240px;max-width:calc(100% - 16px);max-height:min(320px,60%);overflow:auto;
+          background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.2);padding:4px}
+  .ddmenu[hidden]{display:none}
+  .ddmenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;
+                 font:inherit;font-size:12.5px;padding:7px 10px;border-radius:8px;color:var(--ink);cursor:pointer}
+  .ddmenu button:hover{background:var(--sunken)}
+  .ddmenu button.on{background:var(--brand-soft);color:var(--brand);font-weight:650}
+  .ddmenu .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ddmenu .st{flex:none;font-size:11.5px;color:var(--muted)}
+  .ddmenu .st.ok{color:var(--ok);font-weight:700}
+  .ddmenu .st.wn{color:var(--warn);font-weight:700}
+  /* scheda stretta: il pulsante «Carica» resta solo icona (il titolo dice il resto) */
+  #inCard{container-type:inline-size}
+  @container (max-width:700px){#pickBtn>span{display:none}}
+  @container (max-width:600px){#inCard .hd{flex-wrap:wrap;row-gap:8px}}
+  .bulkov{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;
+          background:color-mix(in srgb,var(--surface) 55%,transparent);
+          -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+  .bulkov[hidden]{display:none}
+  .bulkov .box{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--surface);
+               border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+  .bulkov .bh{padding:14px 16px 4px}
+  .bulkov .bh h3{margin:0;font-size:15px;color:var(--ink)}
+  .bulkov .bh p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+  .bulkov .tools{display:flex;align-items:center;gap:8px;padding:8px 16px}
+  .bulkov .tools .btn,.bulkov .bf .btn{padding:6px 12px;font-size:12.5px}
+  .bulkov .tools .cntsel{margin-left:auto;font-size:12px;color:var(--muted)}
+  .bulkov .list{overflow:auto;padding:0 8px 6px;min-height:54px}
+  .bulkov label.row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--ink)}
+  .bulkov label.row:hover{background:var(--sunken)}
+  .bulkov label.row.dis{opacity:.55;cursor:default}
+  .bulkov label.row input{accent-color:var(--brand);width:16px;height:16px;flex:none;margin:0}
+  .bulkov .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bulkov .bchip{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px}
+  .bulkov .bf{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line-2)}
+  .bulkov .bf .grow{flex:1}
+  .bulkov .prog{padding:6px 16px 8px;font-size:13px;color:var(--ink)}
+  .bulkov .prog .cur{color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bulkov .sum{padding:4px 16px 10px;font-size:13px;color:var(--ink);overflow:auto}
+  .bulkov .sum .err{color:var(--bad,#b3261e);font-size:12.5px;margin-top:4px;overflow-wrap:anywhere}
+  .bulkov .sum .wr{color:var(--muted);font-size:12.5px;margin-top:4px}
+  .inCard-multi #src::placeholder,.bk-multi #src::placeholder{color:transparent}
+  body.bk-wait,body.bk-wait *{cursor:progress}
+  body.bk-run #outCard{pointer-events:none;opacity:.75}
+  /* conferma di download: velo sfocato sul riquadro Risultato + spunta animata. Dura 1,8 s in
+     tutto (entra 0,2 s, resta, esce 0,3 s) e non blocca i clic. */
+  .dlok{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        gap:10px;padding:24px;text-align:center;pointer-events:none;opacity:0;
+        background:color-mix(in srgb,var(--surface) 55%,transparent);
+        -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+  .dlok[hidden]{display:none}
+  .dlok.run{animation:dlokBox 1.8s ease both}
+  .dlok .ring{width:72px;height:72px;border-radius:50%;background:var(--ok-soft);border:2px solid var(--ok);
+              display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+  .dlok.run .ring{animation:dlokPop .45s cubic-bezier(.2,1.4,.4,1) both}
+  .dlok svg{width:38px;height:38px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .dlok.run svg polyline{stroke-dasharray:26;stroke-dashoffset:26;animation:dlokDraw .4s .18s ease-out forwards}
+  .dlok .t{font-size:16px;font-weight:700;color:var(--ink)}
+  .dlok .s{font-size:12.5px;color:var(--muted);max-width:min(460px,90%);overflow-wrap:anywhere;
+           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  @keyframes dlokBox{0%{opacity:0}11%{opacity:1}83%{opacity:1}100%{opacity:0}}
+  @keyframes dlokPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes dlokDraw{to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){
+    .dlok.run .ring{animation:none}
+    .dlok.run svg polyline{animation:none;stroke-dasharray:none;stroke-dashoffset:0}}
 
   /* ============================ responsive ============================ */
   @media(max-width:1180px){
@@ -391,6 +506,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -437,8 +553,14 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
       <!-- input -->
       <article class="card" id="inCard">
         <div class="dragmask"><svg class="i lg"><use href="#i-upload"/></svg><span data-i18n="drop_here">Rilascia per caricare</span></div>
+        <div class="ddmenu" id="docMenu" hidden></div>
+        <div class="bulkov" id="bulkOv" hidden></div>
         <div class="hd">
-          <h2><span class="step">1</span><span data-i18n="in_title">Documento</span></h2>
+          <h2><span class="step">1</span>
+            <div class="seg modes" id="modeTabs">
+              <button class="on" id="mSingle" onclick="setMode('single')"><span data-i18n="mode_single">Documento Singolo</span></button>
+              <button id="mMulti" onclick="multiTabClick()"><span data-i18n="mode_multi">Documento Multiplo</span><span class="cnt" id="mCnt" hidden></span><span class="car" id="mCar" hidden><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div></h2>
           <div class="right">
             <div class="seg" id="srcTabs" hidden>
               <button class="on" id="sPdf" onclick="setSrcView('pdf')"><svg class="i sm"><use href="#i-file"/></svg><span data-i18n="v_pages">Pagine</span></button>
@@ -494,9 +616,16 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
             <div class="seg">
               <button class="on" id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
               <button id="vText" onclick="setView('text')"><span data-i18n="v_text">Testo</span></button>
-              <button id="vPdf" onclick="setView('pdf')"><span data-i18n="v_opdf">PDF censurato</span></button>
+              <button id="vPdf" onclick="pdfTabClick()"><span data-i18n="v_opdf">PDF censurato</span><span class="car" id="vPdfCar" hidden><svg class="i"><use href="#i-chev"/></svg></span></button>
             </div>
           </div>
+        </div>
+        <div class="keepbar" id="keepBar" hidden>
+          <span class="grow" id="keepMsg"></span>
+          <button class="btn ghost" id="keepBack" disabled onclick="stepKeep(-1)" data-i18n-title="keep_back_t">&#8630; <span data-i18n="keep_back">Indietro</span></button>
+          <button class="btn ghost" id="keepFwd" disabled onclick="stepKeep(1)" data-i18n-title="keep_fwd_t"><span data-i18n="keep_fwd">Avanti</span> &#8631;</button>
+          <button class="btn ghost" id="keepUndo" hidden onclick="undoKeep()"><span data-i18n="keep_undo">Annulla</span></button>
+          <button class="btn primary" id="keepApply" hidden onclick="applyKeep()"><span data-i18n="keep_apply">Applica</span></button>
         </div>
         <div class="bd">
           <div class="view" id="viewPrev">
@@ -513,7 +642,13 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           <button class="btn primary" id="copy"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy">Copia per ChatGPT</span></button>
           <button class="btn ghost" id="dlpdf"><svg class="i"><use href="#i-download"/></svg><span data-i18n="dlpdf">PDF anonimizzato</span></button>
           <button class="btn ghost" id="dl"><svg class="i"><use href="#i-book"/></svg><span data-i18n="dl">Dizionario</span></button>
+          <button class="btn ghost" id="saveAll" hidden onclick="saveAll()"><svg class="i"><use href="#i-download"/></svg><span data-i18n="bk_saveall">Salva tutti</span></button>
           <span class="hint grow" id="ulock" style="text-align:right"></span>
+        </div>
+        <div class="ddmenu" id="outMenu" hidden></div>
+        <div class="dlok" id="dlok" role="status" aria-live="polite" hidden>
+          <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <div class="t" id="dlokT"></div><div class="s" id="dlokS"></div>
         </div>
       </article>
     </div>
@@ -527,6 +662,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
       <div class="bd">
         <div class="stats" id="meta"></div>
         <div class="legend" id="legend"></div>
+        <div class="occ" id="occ" hidden></div>
         <div class="callout" id="dictNone" hidden><svg class="i"><use href="#i-lock"/></svg><div data-i18n="dict_off">Nessun dizionario: l'anonimizzazione di questo testo è <b>definitiva</b>.</div></div>
         <div class="tablewrap" id="tablewrap">
           <table><thead><tr><th data-i18n="th_id">ID</th><th data-i18n="th_val">Valore originale</th><th data-i18n="th_type">Tipo</th></tr></thead>
@@ -585,6 +721,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <div class="mtabs">
       <button id="mtTags" onclick="settingsTab('tags')"><svg class="i sm"><use href="#i-tag"/></svg><span data-i18n="mt_tags">Tag PII</span></button>
       <button id="mtOcr" onclick="settingsTab('ocr')"><svg class="i sm"><use href="#i-scan"/></svg><span>OCR</span></button>
+      <button id="mtSave" onclick="settingsTab('save')"><svg class="i sm"><use href="#i-download"/></svg><span data-i18n="mt_save">Salvataggio</span></button>
       <button id="mtServer" onclick="settingsTab('server')"><svg class="i sm"><use href="#i-server"/></svg><span data-i18n="mt_server">Server</span></button>
     </div>
     <div class="mbody">
@@ -627,6 +764,21 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
         </div>
         <div class="note" data-i18n="ocr_note">Le preferenze valgono anche per l'API (/analyze, /pdf, /ocr) e sono salvate in locale.</div>
       </div>
+      <!-- salvataggio -->
+      <div class="mpane" id="mpSave">
+        <p class="msub" data-i18n="sv_sub">Dove salvare il PDF anonimizzato quando premi «PDF anonimizzato». Se lasci vuoto lo decide il programma (di solito la cartella Download).</p>
+        <div class="field"><label for="saveDir" data-i18n="sv_label">Cartella</label>
+          <div style="display:flex;gap:8px">
+            <input id="saveDir" type="text" spellcheck="false" style="flex:1;min-width:0">
+            <button class="btn ghost" id="saveBrowse" onclick="browseSaveDir()" data-i18n="sv_browse" hidden>Sfoglia…</button>
+          </div></div>
+        <div class="status" id="svStatus" hidden></div>
+        <div class="mft">
+          <button class="btn primary" onclick="saveSaveDir()"><svg class="i sm"><use href="#i-check"/></svg><span data-i18n="cfg_save">Salva</span></button>
+          <button class="btn ghost" onclick="saveSaveDir('')" data-i18n="sv_reset">Usa il predefinito</button>
+        </div>
+        <div class="note" data-i18n="sv_note">Un file con lo stesso nome non viene mai sovrascritto: ne viene creato uno nuovo, «nome (1).pdf». La cartella vale per questo computer.</div>
+      </div>
       <!-- server -->
       <div class="mpane" id="mpServer">
         <div class="field"><label data-i18n="cfg_host">Indirizzo</label><input id="cfgHost" type="text" value="127.0.0.1" spellcheck="false"></div>
@@ -657,8 +809,13 @@ let FILE = null;            // file PDF/immagine scelto (per ricaricarlo se il s
 let DOC = null;             // documento caricato e tenuto dal server (/preview): {doc_id, n_pages, kind, ocr...}
 let OUT_DOC = null;         // PDF anonimizzato (colonna destra), generato una volta sola
 let VIEW = 'prev';          // vista attiva a destra: prev | text | pdf
+// documento singolo / multiplo (vedi il blocco "documento singolo / multiplo" piu' sotto)
+const BK = {mode:'single', items:[], cur:-1, single:null, sw:false, running:false, stop:false, quiet:false, log:[], sel:new Set(), seq:0, max:10};
 let OCR_JOB = null;         // promessa dell'OCR in corso
 let OCR_BOXES = {};         // pagina (0-based) -> {size, lines:[{box,text}]} per l'overlay
+let KEEP = new Set();       // "placeholder|pagina" scelti IN CHIARO (selezione in corso)
+let APPLIED = new Set();    // l'ultima selezione gia' applicata: analisi, testo, dizionario e PDF nascono da qui
+let VALS = {};              // placeholder -> valore, accumulato (un dato tutto in chiaro esce dal dizionario)
 
 /* ================================ i18n ================================ */
 const T = {
@@ -684,7 +841,40 @@ const T = {
   empty_prev:"L'anteprima con le PII evidenziate apparirà qui.",
   anon_ph:"Il testo anonimizzato apparirà qui.",
   copy:"Copia per ChatGPT", dl:"Dizionario", dlpdf:"PDF anonimizzato",
+  keep_hint:"Clic su un riquadro per mostrarlo in chiaro (solo in quella pagina). Trascina per selezionarne più d'uno, o su testo non coperto per coprirlo. Se il trascinamento tocca un riquadro vicino, tieni premuto Maiusc: copre solo l'area disegnata.",
+  keep_dirty:n=>n+(n===1?" modifica non applicata":" modifiche non applicate"),
+  keep_apply:"Applica", keep_undo:"Annulla", keep_back:"Indietro", keep_fwd:"Avanti",
+  warn_hint:"Sono evidenziati in giallo nel PDF censurato: clic (o trascina) per coprirli.",
+  area_ask1:"Coprire «", area_ask2:"»?", area_empty:"Nessun testo riconosciuto qui. Copro comunque quest'area?",
+  area_cover:"Copri", area_cancel:"Annulla", area_busy:"Leggo l'area…",
+  area_tip_on:"Area coperta a mano: clic per toglierla", area_tip_off:"Area tolta: clic per coprirla di nuovo",
+  area_tip_pend:"Area da coprire (non ancora applicata): clic per toglierla", warn_tip:"Rimasto in chiaro: clic per coprirlo",
+  area_unres:n=>n+(n===1?" area scelta a mano non si ritrova nel testo":" aree scelte a mano non si ritrovano nel testo"),
+  keep_back_t:"Annulla l'ultima modifica", keep_fwd_t:"Ripristina la modifica annullata", occ_toggle:"Apri o chiudi la pagina",
+  keep_tip:(ph,p,on)=>ph+" · pagina "+p+(on?": in chiaro (clic per coprirlo di nuovo)":": clic per mostrarlo in chiaro in questa pagina"),
+  keep_pending:"Hai modifiche non applicate: premi Applica prima di copiare o scaricare.",
+  occ_title:"Dati oscurati, pagina per pagina", occ_hint:"Spunta un dato per mostrarlo in chiaro solo in quella pagina, poi premi Applica.",
+  occ_page:n=>"Pagina "+n, occ_all:"Tutta la pagina",
   t_pdf_making:"Genero il PDF…", t_pdf_ok:"PDF anonimizzato scaricato",
+  dlok_saved:"PDF salvato", dlok_dl:"Download avviato",
+  mode_single:"Documento Singolo", mode_multi:"Documento Multiplo",
+  bk_dz_title:"Trascina qui più documenti",
+  bk_dz_sub:n=>"Fino a "+n+" file alla volta: PDF, scansioni, foto, .md, .txt. Poi premi «Anonimizza» e scegli quali.",
+  bk_ov_title:"Quali documenti vuoi anonimizzare?", bk_ov_sub:"Scegline uno o più, oppure selezionali tutti.",
+  bk_sel_all:"Seleziona tutti", bk_desel_all:"Deseleziona tutti", bk_cancel:"Annulla", bk_close:"Chiudi", bk_stop:"Interrompi",
+  bk_go:n=>"Anonimizza ("+n+")", bk_cnt:(n,t)=>n+" di "+t+" selezionati",
+  bk_again:"già anonimizzato: si rifà", bk_loading:"carico…",
+  bk_prog:(i,n)=>"Documento "+i+" di "+n, bk_stopping:"Mi fermo dopo questo documento…",
+  bk_done_title:"Fatto", bk_stopped_title:"Interrotto",
+  bk_sum_ok:n=>n+(n===1?" documento anonimizzato":" documenti anonimizzati"),
+  bk_sum_warn:n=>n+(n===1?" ha valori rimasti in chiaro":" hanno valori rimasti in chiaro")+" (⚠ nel menu, in giallo nel PDF censurato).",
+  bk_sum_err:n=>n+(n===1?" non riuscito:":" non riusciti:"),
+  bk_full:n=>"Massimo "+n+" documenti alla volta.", bk_cut:n=>"Ne ho caricati solo "+n+": il resto supera il limite.",
+  bk_wait:"Attendi: i documenti si stanno ancora caricando.", bk_none:"Carica prima almeno un documento.",
+  bk_hint_multi:"Hai trascinato più file: per caricarli insieme usa «Documento Multiplo».",
+  bk_saveall:"Salva tutti", bk_saved_n:n=>n+(n===1?" PDF salvato":" PDF salvati"), bk_dl_n:n=>n+(n===1?" download avviato":" download avviati"),
+  bk_st_done:"anonimizzato", bk_st_warn:"anonimizzato, con valori rimasti in chiaro", bk_st_load:"carico…",
+  t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Ho usato il download normale: «"+n+"».",
   t_pdf_err:"Errore nella creazione del PDF",
   t_pdf_warn:(r,s)=>"Attenzione: "+(r+s)+" valori sono rimasti in chiaro ("+r+" non redatti, "+s+" troppo corti per essere cercati). Controlla il file prima di condividerlo.",
   dict_title:"Riepilogo e dizionario", dict_hint:"resta solo qui, in locale",
@@ -720,7 +910,11 @@ const T = {
   ocr_off_warn:"Il documento contiene pagine scansionate ma l'OCR è <b>disattivato</b> nelle impostazioni: quelle pagine non verranno lette.",
   ocr_pill_ok:"OCR pronto", ocr_pill_off:"OCR assente",
   t_ocr_done:n=>"Testo riconosciuto su "+n+(n===1?" pagina":" pagine"),
-  set_title:"Impostazioni", mt_tags:"Tag PII", mt_server:"Server",
+  set_title:"Impostazioni", mt_tags:"Tag PII", mt_server:"Server", mt_save:"Salvataggio",
+  sv_sub:"Dove salvare il PDF anonimizzato quando premi «PDF anonimizzato». Se lasci vuoto lo decide il programma (di solito la cartella Download).",
+  sv_label:"Cartella", sv_browse:"Sfoglia…", sv_reset:"Usa il predefinito",
+  sv_saved:"Cartella salvata", sv_cleared:"Cartella predefinita ripristinata",
+  sv_note:"Un file con lo stesso nome non viene mai sovrascritto: ne viene creato uno nuovo, «nome (1).pdf». La cartella vale per questo computer.",
   cfg_host:"Indirizzo", cfg_port:"Porta",
   cfg_check:"Verifica porta", cfg_save:"Salva", cfg_cancel:"Annulla",
   cfg_available:"Porta disponibile ✓", cfg_in_use:"Porta occupata ✗",
@@ -777,7 +971,40 @@ const T = {
   empty_prev:"The preview with highlighted PII will appear here.",
   anon_ph:"The anonymized text will appear here.",
   copy:"Copy for ChatGPT", dl:"Dictionary", dlpdf:"Anonymized PDF",
+  keep_hint:"Click a box to show it in clear (on that page only). Drag to select several, or over uncovered text to cover it. If the drag touches a nearby box, hold Shift: it covers only the drawn area.",
+  keep_dirty:n=>n+(n===1?" change not applied":" changes not applied"),
+  keep_apply:"Apply", keep_undo:"Discard", keep_back:"Back", keep_fwd:"Forward",
+  warn_hint:"They are highlighted in yellow in the redacted PDF: click (or drag) to cover them.",
+  area_ask1:"Cover \"", area_ask2:"\"?", area_empty:"No text recognized here. Cover this area anyway?",
+  area_cover:"Cover", area_cancel:"Cancel", area_busy:"Reading the area…",
+  area_tip_on:"Area covered by hand: click to remove it", area_tip_off:"Area removed: click to cover it again",
+  area_tip_pend:"Area to cover (not applied yet): click to remove it", warn_tip:"Left in clear: click to cover it",
+  area_unres:n=>n+(n===1?" hand-picked area is not found in the text":" hand-picked areas are not found in the text"),
+  keep_back_t:"Undo the last change", keep_fwd_t:"Redo the undone change", occ_toggle:"Open or close the page",
+  keep_tip:(ph,p,on)=>ph+" · page "+p+(on?": in clear (click to cover it again)":": click to show it in clear on this page"),
+  keep_pending:"You have changes not applied: press Apply before copying or downloading.",
+  occ_title:"Redacted values, page by page", occ_hint:"Tick a value to show it in clear on that page only, then press Apply.",
+  occ_page:n=>"Page "+n, occ_all:"Whole page",
   t_pdf_making:"Building the PDF…", t_pdf_ok:"Anonymized PDF downloaded",
+  dlok_saved:"PDF saved", dlok_dl:"Download started",
+  mode_single:"Single document", mode_multi:"Multiple documents",
+  bk_dz_title:"Drop several documents here",
+  bk_dz_sub:n=>"Up to "+n+" files at a time: PDF, scans, photos, .md, .txt. Then press “Anonymize” and choose which.",
+  bk_ov_title:"Which documents do you want to anonymize?", bk_ov_sub:"Pick one or more, or select them all.",
+  bk_sel_all:"Select all", bk_desel_all:"Deselect all", bk_cancel:"Cancel", bk_close:"Close", bk_stop:"Stop",
+  bk_go:n=>"Anonymize ("+n+")", bk_cnt:(n,t)=>n+" of "+t+" selected",
+  bk_again:"already anonymized: redone", bk_loading:"loading…",
+  bk_prog:(i,n)=>"Document "+i+" of "+n, bk_stopping:"Stopping after this document…",
+  bk_done_title:"Done", bk_stopped_title:"Stopped",
+  bk_sum_ok:n=>n+(n===1?" document anonymized":" documents anonymized"),
+  bk_sum_warn:n=>n+(n===1?" has values left in clear":" have values left in clear")+" (⚠ in the menu, yellow in the redacted PDF).",
+  bk_sum_err:n=>n+(n===1?" failed:":" failed:"),
+  bk_full:n=>"At most "+n+" documents at a time.", bk_cut:n=>"Only "+n+" loaded: the rest is over the limit.",
+  bk_wait:"Wait: the documents are still loading.", bk_none:"Load at least one document first.",
+  bk_hint_multi:"You dropped several files: to load them together use “Multiple documents”.",
+  bk_saveall:"Save all", bk_saved_n:n=>n+(n===1?" PDF saved":" PDFs saved"), bk_dl_n:n=>n+(n===1?" download started":" downloads started"),
+  bk_st_done:"anonymized", bk_st_warn:"anonymized, with values left in clear", bk_st_load:"loading…",
+  t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Used the normal download instead: “"+n+"”.",
   t_pdf_err:"Error while creating the PDF",
   t_pdf_warn:(r,s)=>"Warning: "+(r+s)+" values were left in clear ("+r+" not redacted, "+s+" too short to be searched safely). Check the file before sharing it.",
   dict_title:"Summary and dictionary", dict_hint:"stays here only, locally",
@@ -813,7 +1040,11 @@ const T = {
   ocr_off_warn:"The document has scanned pages but OCR is <b>turned off</b> in the settings: those pages won't be read.",
   ocr_pill_ok:"OCR ready", ocr_pill_off:"no OCR",
   t_ocr_done:n=>"Text recognized on "+n+(n===1?" page":" pages"),
-  set_title:"Settings", mt_tags:"PII tags", mt_server:"Server",
+  set_title:"Settings", mt_tags:"PII tags", mt_server:"Server", mt_save:"Saving",
+  sv_sub:"Where to save the anonymized PDF when you press “Anonymized PDF”. If empty, the program decides (usually the Downloads folder).",
+  sv_label:"Folder", sv_browse:"Browse…", sv_reset:"Use the default",
+  sv_saved:"Folder saved", sv_cleared:"Default folder restored",
+  sv_note:"A file with the same name is never overwritten: a new one is created, “name (1).pdf”. The folder applies to this computer.",
   cfg_host:"Host", cfg_port:"Port",
   cfg_check:"Check port", cfg_save:"Save", cfg_cancel:"Cancel",
   cfg_available:"Port available ✓", cfg_in_use:"Port in use ✗",
@@ -869,6 +1100,7 @@ function applyLang(l){
   renderMapping();renderFileBar();renderOcrPill();
   if($('setOverlay').classList.contains('open')){renderTags();renderOcrSettings();}
   if(DATA) render(true);
+  bkUi();
 }
 
 /* ================================ tema ================================ */
@@ -904,7 +1136,7 @@ function colors(label){const h=hue(label);
     ? {bg:`hsl(${h} 26% 20%)`,bd:`hsl(${h} 28% 36%)`,tx:`hsl(${h} 62% 82%)`}
     : {bg:`hsl(${h} 56% 96%)`,bd:`hsl(${h} 42% 81%)`,tx:`hsl(${h} 40% 36%)`};}
 
-function toast(msg,ok=true,ms=2000){const t=$('toast');t.textContent=msg;t.className='show '+(ok?'ok':'bad');
+function toast(msg,ok=true,ms=2000){if(BK.quiet){BK.log.push({msg,ok});return;}const t=$('toast');t.textContent=msg;t.className='show '+(ok?'ok':'bad');
   clearTimeout(t._t);t._t=setTimeout(()=>t.className='',ms);}
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
 function show(el,on){el.hidden=!on;}
@@ -929,6 +1161,7 @@ function renderPages(el,doc){
   }
   el.scrollTop=0;
   if(el===$('pdfSrcView'))drawOcrBoxes();
+  if(el===$('pdfOutView'))drawKeepBoxes();
 }
 
 /* barra zoom: +/- e reset sulla %, ctrl/cmd+rotellina sull'intera vista (issue #92).
@@ -981,6 +1214,265 @@ function drawOcrBoxes(){
   if($('ocrBoxBtn')){$('ocrBoxBtn').hidden=!has;$('ocrBoxSep').hidden=!has;}
 }
 
+/* ====== ripristino per pagina: un dato torna in chiaro in UNA pagina, non in tutte ======
+   Unita' = (placeholder, pagina 0-based), chiave "ph|pagina". KEEP e' la selezione in corso,
+   APPLIED l'ultima gia' applicata. Analisi, testo, dizionario e PDF si generano SEMPRE da
+   APPLIED (stessa lista mandata a /analyze e /pdf/preview), quindi copia, PDF e dizionario
+   restano allineati; "Applica" porta KEEP -> APPLIED con una nuova analisi. */
+const kk=(ph,p)=>ph+'|'+p;
+const kSplit=k=>{const i=k.lastIndexOf('|');return [k.slice(0,i),+k.slice(i+1)];};
+const keepJson=set=>JSON.stringify([...set].map(kSplit));
+/* Esc chiude la proposta di copertura */
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.querySelector('.kchip')){document.querySelectorAll('.kchip,.kprev').forEach(x=>x.remove());}
+});
+/* Aree scelte a mano (stessa logica "bozza -> Applica" del ripristino per pagina):
+   MAN = quelle attive ora, APPMAN = quelle gia' nel PDF applicato, MANALL = tutte quelle
+   create (serve a rimettere un'area tolta). Voce: {id, p (pagina 0-based), v (testo sotto
+   l'area, '' se nessuno), k (n. d'ordine dell'occorrenza), r (rettangolo in punti, come
+   visto), ph (solo per i valori gia' riconosciuti ma rimasti in chiaro: giallo)}. */
+let MAN=new Map(),APPMAN=new Map(),MANALL=new Map(),MANSEQ=0;
+const manJson=m=>JSON.stringify([...m.values()].map(({id,p,v,k,r,ph})=>({id,p,v,k,r,ph})));
+function keepChanges(){let n=0;for(const k of KEEP)if(!APPLIED.has(k))n++;for(const k of APPLIED)if(!KEEP.has(k))n++;
+  for(const id of MAN.keys())if(!APPMAN.has(id))n++;for(const id of APPMAN.keys())if(!MAN.has(id))n++;return n;}
+const keepDirty=()=>keepChanges()>0;
+
+/* Indietro / Avanti: cronologia delle modifiche FATTE PRIMA di "Applica" (snapshot di KEEP).
+   Si azzera con Applica e quando si cambia documento. */
+let UNDO=[],REDO=[],OCC_OPEN=new Set();   // OCC_OPEN: pagine aperte nella lista (di default chiuse)
+const snap=()=>({keep:new Set(KEEP),man:new Map(MAN)});
+function keepPush(){UNDO.push(snap());REDO=[];}
+function stepKeep(dir){
+  const from=dir<0?UNDO:REDO,to=dir<0?REDO:UNDO;
+  if(!from.length)return;
+  to.push(snap());const s=from.pop();KEEP=s.keep;MAN=s.man;
+  refreshKeepUi();
+}
+const isManKey=k=>k.startsWith('m:');
+function toggleKeys(keys,nopush){
+  const man=keys.filter(isManKey),ph=keys.filter(k=>!isManKey(k));
+  if(!nopush)keepPush();
+  if(ph.length){
+    const add=ph.some(k=>!KEEP.has(k));          // basta uno ancora coperto: si mostrano tutti
+    for(const k of ph)add?KEEP.add(k):KEEP.delete(k);
+  }
+  // area a mano: "attiva" = coperta. Un clic la toglie (se era solo in bozza sparisce), un altro la rimette.
+  if(man.length){
+    const on=man.some(k=>MAN.has(k.slice(2)));
+    for(const k of man){const id=k.slice(2);
+      if(on)MAN.delete(id);else{const it=MANALL.get(id)||APPMAN.get(id);if(it)MAN.set(id,it);}}
+  }
+  refreshKeepUi();
+}
+function addManual(items,nopush){                // items: voci senza id
+  if(!items.length)return;
+  if(!nopush)keepPush();
+  for(const it of items){const id='m'+(++MANSEQ);const o={...it,id};MANALL.set(id,o);MAN.set(id,o);}
+  refreshKeepUi();
+}
+function undoKeep(){keepPush();KEEP=new Set(APPLIED);MAN=new Map(APPMAN);refreshKeepUi();}
+async function applyKeep(){
+  const b=$('keepApply');b.disabled=true;
+  try{await run(true);}finally{b.disabled=false;}
+}
+
+/* caselle sopra le pagine del PDF censurato (punti PDF -> percentuali della pagina) */
+function drawKeepBoxes(){
+  const view=$('pdfOutView'),boxes=(OUT_DOC&&OUT_DOC.boxes)||[];
+  view.querySelectorAll('.pg').forEach(pg=>{
+    pg.querySelector('.kbl')?.remove();
+    const p=+pg.dataset.page,sz=(OUT_DOC.page_sizes||[])[p];
+    const mine=boxes.filter(b=>b.p===p);
+    if(!sz)return;
+    const [w,h]=sz,lay=document.createElement('div');lay.className='kbl';
+    for(const b of mine){
+      const i=document.createElement('i');i.className='kb';i.dataset.k=b.m?'m:'+b.m:kk(b.ph,p);
+      const [x0,y0,x1,y1]=b.r;
+      i.style.left=(x0/w*100)+'%';i.style.top=(y0/h*100)+'%';
+      i.style.width=((x1-x0)/w*100)+'%';i.style.height=((y1-y0)/h*100)+'%';
+      lay.appendChild(i);
+    }
+    pg.appendChild(lay);pg.classList.add('kbp');     // anche senza caselle: si puo' trascinare su testo non coperto
+    bandSelect(pg);
+  });
+  refreshKeepUi();
+}
+
+/* clic su una casella = la mostra/copre in quella pagina; trascinando su un'area libera
+   si disegna un rettangolo e si prendono tutte le caselle che tocca (stile Figma) */
+function bandSelect(pg){
+  pg.onpointerdown=e=>{
+    if(e.button!==0||e.target.closest('.kchip'))return;
+    e.preventDefault();
+    pg.parentNode.querySelectorAll('.kchip,.kprev').forEach(x=>x.remove());   // proposta precedente
+    const r0=pg.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,hit=e.target.closest('.kb,.kw'),
+          forceArea=e.shiftKey;                  // Maiusc+trascina = copri SOLO l'area (ignora i riquadri toccati)
+    let band=null,rect=null;
+    const mv=ev=>{
+      if(!band&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;
+      if(!band){band=document.createElement('div');band.className='kband';pg.appendChild(band);}
+      const x0=Math.max(r0.left,Math.min(sx,ev.clientX)),x1=Math.min(r0.right,Math.max(sx,ev.clientX));
+      const y0=Math.max(r0.top,Math.min(sy,ev.clientY)),y1=Math.min(r0.bottom,Math.max(sy,ev.clientY));
+      rect=[x0,y0,x1,y1];
+      band.style.cssText=`left:${x0-r0.left}px;top:${y0-r0.top}px;width:${x1-x0}px;height:${y1-y0}px`;
+    };
+    const up=()=>{
+      window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);
+      window.removeEventListener('pointercancel',up);
+      if(!band){if(hit)applyBand(hit.classList.contains('kw')?[]:[hit.dataset.k],hit.classList.contains('kw')?[hit]:[]);return;}
+      band.remove();
+      const [x0,y0,x1,y1]=rect,keys=new Set(),ws=[];
+      const touch=b=>{const q=b.getBoundingClientRect();return q.right>=x0&&q.left<=x1&&q.bottom>=y0&&q.top<=y1;};
+      pg.querySelectorAll('.kb').forEach(b=>{if(touch(b))keys.add(b.dataset.k);});
+      pg.querySelectorAll('.kw').forEach(b=>{if(touch(b))ws.push(b);});
+      // il trascinamento prende le caselle (viola/gialle) che tocca; se non ne tocca nessuna
+      // e' un'area di testo NON coperto: si propone di coprirla (vedi proposeArea)
+      if(!forceArea&&(keys.size||ws.length))applyBand([...keys],ws);
+      else proposeArea(pg,rect,r0);
+    };
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);
+    window.addEventListener('pointercancel',up);
+  };
+}
+
+/* caselle (keys "ph|pagina" o "m:id") e/o valori gialli toccati da un clic o da un trascinamento:
+   un solo passo di cronologia (Indietro/Avanti) per tutto */
+function applyBand(keys,ws){
+  const items=ws.map(el=>({p:+el.dataset.p,v:'',k:0,r:JSON.parse(el.dataset.r),ph:el.dataset.ph}));
+  if(keys.length&&items.length){keepPush();toggleKeys(keys,true);addManual(items,true);}
+  else if(keys.length)toggleKeys(keys);
+  else addManual(items);
+}
+const ovl=(a,b)=>{const w=Math.min(a[2],b[2])-Math.max(a[0],b[0]),h=Math.min(a[3],b[3])-Math.max(a[1],b[1]);
+  return(w<=0||h<=0)?0:w*h/(((a[2]-a[0])*(a[3]-a[1]))||1);};
+const pct=(r,sz)=>{const [w,h]=sz;return `left:${r[0]/w*100}%;top:${r[1]/h*100}%;width:${(r[2]-r[0])/w*100}%;height:${(r[3]-r[1])/h*100}%`;};
+
+/* strato sopra le pagine con: le aree a mano ancora in bozza (viola tratteggiato) e i valori
+   rimasti in chiaro (giallo). Si ridisegna a ogni modifica: e' piccolo. */
+function drawManualLayer(){
+  const view=$('pdfOutView');if(!view)return;
+  const warn=(OUT_DOC&&OUT_DOC.warn)||[],sizes=(OUT_DOC&&OUT_DOC.page_sizes)||[];
+  view.querySelectorAll('.pg').forEach(pg=>{
+    pg.querySelector('.kml')?.remove();
+    const p=+pg.dataset.page,sz=sizes[p];if(!sz)return;
+    const lay=document.createElement('div');lay.className='kml';
+    for(const it of MAN.values()){
+      if(it.p!==p||APPMAN.has(it.id))continue;        // gia' applicate: le disegna il server
+      const i=document.createElement('i');i.className='kb';i.dataset.k='m:'+it.id;
+      i.style.cssText=pct(it.r,sz);lay.appendChild(i);
+    }
+    for(const w of warn){
+      if(w.p!==p)continue;
+      let coperto=false;for(const it of MAN.values())if(it.p===p&&it.r&&ovl(w.r,it.r)>=0.5){coperto=true;break;}
+      if(coperto)continue;
+      const i=document.createElement('i');i.className='kw';i.title=tt('warn_tip');
+      i.dataset.p=p;i.dataset.r=JSON.stringify(w.r);i.dataset.ph=w.ph;
+      i.style.cssText=pct(w.r,sz);lay.appendChild(i);
+    }
+    pg.appendChild(lay);
+  });
+}
+
+/* Un'area di testo NON coperto: il server dice cosa c'e' sotto (parola intera, o niente) e si
+   chiede conferma con un piccolo riquadro sopra la pagina. */
+async function proposeArea(pg,rect,r0){
+  const p=+pg.dataset.page,sz=(OUT_DOC&&OUT_DOC.page_sizes||[])[p];
+  if(!sz||(!DOC&&!FILE))return;
+  const [x0,y0,x1,y1]=rect;
+  const pts=[(x0-r0.left)/r0.width*sz[0],(y0-r0.top)/r0.height*sz[1],
+             (x1-r0.left)/r0.width*sz[0],(y1-r0.top)/r0.height*sz[1]];
+  const prev=document.createElement('div');prev.className='kprev';prev.style.cssText=pct(pts,sz);pg.appendChild(prev);
+  const chip=document.createElement('div');chip.className='kchip';
+  const spot=r=>{                                    // sotto il rettangolo, o sopra se non c'e' posto
+    chip.style.left=Math.min(Math.max(r[0]/sz[0]*100,0),55)+'%';
+    if(r[3]/sz[1]<0.85){chip.style.top=`calc(${r[3]/sz[1]*100}% + 6px)`;chip.style.bottom='auto';}
+    else{chip.style.bottom=`calc(${(1-r[1]/sz[1])*100}% + 6px)`;chip.style.top='auto';}
+  };
+  spot(pts);chip.innerHTML='<span class="spin"></span> '+escapeHtml(tt('area_busy'));pg.appendChild(chip);
+  let d;
+  try{
+    const resp=await postDoc('/pdf/area',{p:String(p),r:JSON.stringify(pts)});
+    d=await resp.json();
+    if(!resp.ok){toast(d.error||tt('t_error'),false,4500);prev.remove();chip.remove();return;}
+  }catch(e){toast(tt('t_error')+': '+e.message,false);prev.remove();chip.remove();return;}
+  if(!chip.isConnected)return;                       // nel frattempo l'utente ha fatto altro
+  prev.style.cssText=pct(d.r,sz);spot(d.r);
+  chip.innerHTML='';
+  const msg=document.createElement('span');
+  if(d.empty)msg.textContent=tt('area_empty');
+  else{const b=document.createElement('b');b.textContent=d.v;msg.append(tt('area_ask1'),b,tt('area_ask2'));}
+  const ok=document.createElement('button');ok.className='btn primary';ok.textContent=tt('area_cover');
+  const no=document.createElement('button');no.className='btn ghost';no.textContent=tt('area_cancel');
+  ok.onclick=()=>{prev.remove();chip.remove();addManual([{p,v:d.empty?'':d.v,k:d.k,r:d.r}]);};
+  no.onclick=()=>{prev.remove();chip.remove();};
+  chip.append(msg,ok,no);
+}
+
+/* lista "pagina per pagina": stessa selezione delle caselle, per chi preferisce spuntare */
+function renderOcc(d){
+  const box=$('occ'),occ=d.occurrences||[];
+  box.innerHTML='';show(box,occ.length>0);
+  if(!occ.length)return;
+  const h=document.createElement('div');h.className='occh';
+  h.innerHTML='<b>'+tt('occ_title')+'</b><span class="hint">'+tt('occ_hint')+'</span>';
+  box.appendChild(h);
+  const byPage={};for(const o of occ)(byPage[o.page]=byPage[o.page]||[]).push(o);
+  for(const [p,rows] of Object.entries(byPage)){
+    const g=document.createElement('div');g.className='occg';
+    const hd=document.createElement('div');hd.className='occp';hd.title=tt('occ_toggle');
+    const arrow=document.createElement('span');arrow.className='occa';
+    const t=document.createElement('span');t.className='occt';t.textContent=T[L].occ_page(+p+1);
+    const all=document.createElement('button');all.type='button';all.textContent=tt('occ_all');
+    all.onclick=e=>{e.stopPropagation();toggleKeys(rows.map(r=>kk(r.ph,r.page)));};
+    hd.append(arrow,t,all);g.appendChild(hd);
+    // chiusa di default; freccia su = aperta, giu = chiusa
+    const setOpen=on=>{g.classList.toggle('open',on);arrow.textContent=on?'▲':'▼';
+      on?OCC_OPEN.add(p):OCC_OPEN.delete(p);};
+    hd.onclick=()=>setOpen(!g.classList.contains('open'));
+    for(const r of rows){
+      const lab=document.createElement('label');lab.className='occr';
+      const c=document.createElement('input');c.type='checkbox';c.dataset.k=kk(r.ph,r.page);
+      c.checked=KEEP.has(c.dataset.k);
+      c.onchange=()=>{keepPush();c.checked?KEEP.add(c.dataset.k):KEEP.delete(c.dataset.k);refreshKeepUi();};
+      const k=document.createElement('span');k.className='k';k.style.color=colors(r.label).tx;k.textContent=r.ph;
+      const v=document.createElement('span');v.className='v';v.textContent=VALS[r.ph]||'';
+      const n=document.createElement('span');n.className='n';n.textContent='×'+r.n;
+      lab.append(c,k,v,n);g.appendChild(lab);
+    }
+    setOpen(OCC_OPEN.has(p));
+    box.appendChild(g);
+  }
+}
+
+function refreshKeepUi(){
+  drawManualLayer();
+  document.querySelectorAll('#pdfOutView .kb').forEach(i=>{
+    const k=i.dataset.k;
+    let inK,was;
+    if(isManKey(k)){                    // area a mano: "in chiaro" = tolta
+      const id=k.slice(2);inK=!MAN.has(id);was=!APPMAN.has(id);
+      i.title=tt(inK?'area_tip_off':(was?'area_tip_pend':'area_tip_on'));
+    }else{
+      inK=KEEP.has(k);was=APPLIED.has(k);
+      const [ph,p]=kSplit(k);i.title=T[L].keep_tip(ph,p+1,inK);
+    }
+    i.classList.toggle('pend-clear',inK&&!was);
+    i.classList.toggle('is-clear',inK&&was);
+    i.classList.toggle('pend-red',!inK&&was);
+  });
+  document.querySelectorAll('#occ input[data-k]').forEach(c=>{c.checked=KEEP.has(c.dataset.k);});
+  updateKeepBar();
+}
+function updateKeepBar(){
+  const bar=$('keepBar');if(!bar)return;
+  const n=keepChanges(),hasBoxes=!!(OUT_DOC&&OUT_DOC.page_sizes);
+  show(bar,n>0||UNDO.length>0||REDO.length>0||(VIEW==='pdf'&&hasBoxes));
+  $('keepBack').disabled=!UNDO.length;$('keepFwd').disabled=!REDO.length;
+  bar.classList.toggle('dirty',n>0);
+  $('keepMsg').textContent=n>0?T[L].keep_dirty(n):tt('keep_hint');
+  show($('keepApply'),n>0);show($('keepUndo'),n>0);
+}
+
 /* ================================ tabs ================================ */
 function showTab(n){
   $('tab1').classList.toggle('on',n===1);$('tab2').classList.toggle('on',n===2);
@@ -1017,10 +1509,13 @@ function setSrcView(v){
   show($('pdfSrcView'),!!p);show($('editor'),!p);
   updateDrop();
 }
-function updateDrop(){show($('drop'),!$('src').value&&!FILE&&document.activeElement!==$('src'));}
+function updateDrop(){
+  show($('drop'),BK.mode==='multi'?BK.items.length===0:(!$('src').value&&!FILE&&document.activeElement!==$('src')));
+}
 
 function resetDoc(){
-  FILE=null;DOC=null;OCR_BOXES={};OUT_DOC=null;
+  FILE=null;DOC=null;OCR_BOXES={};OUT_DOC=null;KEEP=new Set();APPLIED=new Set();VALS={};UNDO=[];REDO=[];OCC_OPEN=new Set();
+  MAN=new Map();APPMAN=new Map();MANALL=new Map();
   $('pdf').value='';$('pdfSrcView').innerHTML='';$('pdfSrcView').classList.remove('show-ocr');
   show($('srcTabs'),false);show($('ocrWarn'),false);setOcr(null);
   renderFileBar();setSrcView('text');
@@ -1157,7 +1652,8 @@ function renderFileBar(){
 }
 
 /* ================================ analyze ================================ */
-async function run(){
+async function run(keepMode){
+  keepMode=keepMode===true;   // onclick passa l'evento: solo `true` esplicito vuol dire "Applica"
   const text=$('src').value.trim();
   if(!FILE&&!text){toast(tt('t_need_input'),false);return;}
   const go=$('go');go.disabled=true;const old=go.innerHTML;
@@ -1167,6 +1663,11 @@ async function run(){
     // override della UI. Se /settings non ha risposto non mandiamo nulla: comanda il server.
     const excl=TAGS_LOADED?[...EXCL]:null;
     const extra=excl?{exclude_tags:excl.join(','),include_mapping:MAPPING?'1':'0'}:{};
+    // ripristino per pagina: un'analisi "nuova" riparte da zero, "Applica" rimanda la selezione
+    const kp=keepMode?new Set(KEEP):new Set();
+    const mp=keepMode?new Map(MAN):new Map();
+    if(kp.size)extra.keep=keepJson(kp);
+    if(mp.size)extra.manual=manJson(mp);
     let resp;
     if(FILE)resp=await postDoc('/analyze',extra);
     else{const body={text};if(excl){body.exclude_tags=excl;body.include_mapping=MAPPING;}
@@ -1175,10 +1676,15 @@ async function run(){
     if(!resp.ok){toast(d.error||tt('t_error'),false,4500);return;}
     if(d.source_text&&FILE)$('src').value=d.source_text;
     DATA=d;off.clear();
+    APPLIED=kp;APPMAN=mp;UNDO=[];REDO=[];
+    if(!keepMode){KEEP=new Set();VALS={};OCC_OPEN=new Set();MAN=new Map();MANALL=new Map();}
+    if(d.manual_unresolved&&d.manual_unresolved.length)toast(T[L].area_unres(d.manual_unresolved.length),false,6000);
+    Object.assign(VALS,d.mapping||{});
     // senza dizionario non tocchiamo MAP ne' il localStorage: nessuna chiave nuova nasce
     if(d.mapping_enabled!==false){MAP=d.mapping;try{localStorage.setItem('pii_map',JSON.stringify(MAP));}catch(e){}}
     render();
-    toast(T[L].pii_found(d.n_entities,d.n_unique));
+    if(!keepMode)toast(T[L].pii_found(d.n_entities,d.n_unique));
+    return true;
   }catch(e){toast(tt('t_error')+': '+e.message,false);}
   finally{go.disabled=false;go.innerHTML=old;}
 }
@@ -1244,13 +1750,14 @@ function render(keepPdf){
       `<td><span class="chip" style="cursor:default"><span class="sw" style="background:${c.bd}"></span>${escapeHtml(lab)}</span></td>`;
     rows.appendChild(tr);}
   $('ulock').textContent=keys.length?T[L].dict_n(keys.length):'';
+  renderOcc(d);updateKeepBar();
   if(!keepPdf&&VIEW==='pdf')setView('pdf');
 }
 
 /* ================== viste a destra: evidenziato | testo | PDF censurato ================== */
 async function setView(v){
   if(v==='pdf'&&!DATA&&!FILE&&!$('src').value.trim()){toast(tt('t_need_anon'),false);return;}
-  VIEW=v;
+  VIEW=v;updateKeepBar();
   $('vPrev').classList.toggle('on',v==='prev');$('vText').classList.toggle('on',v==='text');
   $('vPdf').classList.toggle('on',v==='pdf');
   show($('viewPrev'),v==='prev');show($('anon'),v==='text');show($('pdfOutView'),v==='pdf');
@@ -1261,7 +1768,7 @@ async function setView(v){
   if(VIEW!=='pdf')return;
   if(!d){setView('prev');return;}
   renderPages($('pdfOutView'),d);
-  if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped),false,9000);
+  if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped)+' '+tt('warn_hint'),false,11000);
 }
 
 /* Genera UNA volta il PDF anonimizzato e lo lascia sul server: la stessa copia serve
@@ -1278,7 +1785,10 @@ function buildOutPdf(){
     try{
       if(OCR_JOB)await OCR_JOB;
       let resp;
-      if(FILE)resp=await postDoc('/pdf/preview',excl?{exclude_tags:excl.join(',')}:{});
+      const ex=excl?{exclude_tags:excl.join(',')}:{};
+      if(APPLIED.size)ex.keep=keepJson(APPLIED);          // stessa decisione dell'analisi: PDF e testo allineati
+      if(APPMAN.size)ex.manual=manJson(APPMAN);
+      if(FILE)resp=await postDoc('/pdf/preview',ex);
       else{const body={text};if(excl)body.exclude_tags=excl;
         resp=await fetch('/pdf/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
       const d=await resp.json();
@@ -1292,8 +1802,10 @@ function buildOutPdf(){
 
 /* ================================ copia / download ================================ */
 $('copy').onclick=()=>{if(!DATA){toast(tt('t_need_anon'),false);return;}
+  if(keepDirty()){toast(tt('keep_pending'),false,5000);return;}
   navigator.clipboard.writeText(DATA.anonymized_text).then(()=>toast(tt('t_copied')));};
 $('dl').onclick=()=>{if(!DATA||!Object.keys(MAP).length){toast(tt('t_nothing_dl'),false);return;}
+  if(keepDirty()){toast(tt('keep_pending'),false,5000);return;}
   const blob=new Blob([JSON.stringify(MAP,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='dizionario_anonimizzazione.json';a.click();URL.revokeObjectURL(a.href);
@@ -1302,19 +1814,49 @@ $('dl').onclick=()=>{if(!DATA||!Object.keys(MAP).length){toast(tt('t_nothing_dl'
 /* PDF anonimizzato: redazione vera del PDF caricato (sui pixel per le pagine
    scansionate), oppure PDF ricostruito dal testo. Se lo si e' gia' guardato nella
    vista "PDF censurato" il file esiste gia' sul server: si scarica quello. */
+/* Conferma di download: velo sfocato + spunta sul riquadro Risultato, 1,8 s (vedi .dlok). */
+let _dlokT;
+function showDlOk(title,sub){
+  const o=$('dlok');$('dlokT').textContent=title;$('dlokS').textContent=sub||'';
+  clearTimeout(_dlokT);o.hidden=false;o.classList.remove('run');void o.offsetWidth;o.classList.add('run');
+  _dlokT=setTimeout(()=>{o.hidden=true;o.classList.remove('run');},1800);
+}
+/* Consegna il PDF: nella cartella scelta nelle Impostazioni (lo fa il server) oppure col
+   download normale. Ritorna {title,sub,note}: la conferma da mostrare e, solo se il
+   salvataggio sul disco e' fallito, la spiegazione. In quel caso non si perde il file: si
+   ricade sul download normale. */
+function anchorDownload(d,name){
+  const a=document.createElement('a');
+  a.href='/doc/'+d.doc_id+'/file.pdf';a.download=name;a.click();
+}
+async function deliverPdf(d){
+  const name=d.filename||'documento_anonimizzato.pdf';
+  if(SETTINGS.save_dir){
+    let why='';
+    try{
+      const r=await fetch('/doc/'+d.doc_id+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok)return {title:tt('dlok_saved'),sub:j.path,note:''};
+      why=j.error||'';
+    }catch(e){/* server irraggiungibile: si prova il download normale */}
+    anchorDownload(d,name);return {title:tt('dlok_dl'),sub:name,note:T[L].t_pdf_fallback(why,name)};
+  }
+  anchorDownload(d,name);return {title:tt('dlok_dl'),sub:name,note:''};
+}
 $('dlpdf').onclick=async()=>{
+  if(keepDirty()){toast(tt('keep_pending'),false,5000);return;}
   const btn=$('dlpdf');btn.disabled=true;const old=btn.innerHTML;
   btn.innerHTML='<span class="spin"></span> '+tt('t_pdf_making');
   try{
     const d=await buildOutPdf();
     if(!d)return;
-    const a=document.createElement('a');
-    a.href='/doc/'+d.doc_id+'/file.pdf';
-    a.download=d.filename||'documento_anonimizzato.pdf';a.click();
+    const r=await deliverPdf(d);showDlOk(r.title,r.sub);
     // residui = valori ancora leggibili nell'output; saltati = troppo corti per essere
-    // cercati senza devastare il documento. Entrambi restano IN CHIARO.
-    if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped),false,9000);
-    else toast(tt('t_pdf_ok'));
+    // cercati senza devastare il documento. Entrambi restano IN CHIARO. Un solo avviso:
+    // spiega l'eventuale ricaduta sul download normale (un secondo avviso coprirebbe il primo).
+    // Senza avvisi basta la conferma animata sul riquadro.
+    if(d.residual+d.skipped>0)toast((r.note?r.note+' ':'')+T[L].t_pdf_warn(d.residual,d.skipped)+' '+tt('warn_hint'),false,14000);
+    else if(r.note)toast(r.note,false,9000);
   }finally{btn.disabled=false;btn.innerHTML=old;}
 };
 
@@ -1388,8 +1930,277 @@ $('dictFile').onchange=e=>{const f=e.target.files[0];if(!f)return;
     toast(tt('t_dict_loaded'));}catch{toast(tt('t_json_invalid'),false);}};
   r.readAsText(f);};
 
+/* ===================== documento singolo / multiplo =====================
+   Un solo documento e' "attivo": le variabili globali (FILE, DOC, DATA, KEEP...) sono le sue.
+   Gli altri stanno in BK.items[i].s (una fotografia). Cambiare documento = salvare le globali
+   nell'elemento vecchio, caricare quelle del nuovo e ridisegnare con le funzioni di sempre.
+   Prima di cambiare si aspettano l'OCR e la costruzione del PDF in corso, cosi' ogni risultato
+   resta nel documento che l'ha chiesto. */
+const SLOT=[
+  ['FILE',()=>FILE,v=>{FILE=v;}],['DOC',()=>DOC,v=>{DOC=v;}],['DATA',()=>DATA,v=>{DATA=v;}],['MAP',()=>MAP,v=>{MAP=v;}],
+  ['OUT_DOC',()=>OUT_DOC,v=>{OUT_DOC=v;}],['PDF_JOB',()=>PDF_JOB,v=>{PDF_JOB=v;}],['OCR_JOB',()=>OCR_JOB,v=>{OCR_JOB=v;}],
+  ['OCR_BOXES',()=>OCR_BOXES,v=>{OCR_BOXES=v;}],['OCR_UI',()=>OCR_UI,v=>{OCR_UI=v;}],
+  ['KEEP',()=>KEEP,v=>{KEEP=v;}],['APPLIED',()=>APPLIED,v=>{APPLIED=v;}],['VALS',()=>VALS,v=>{VALS=v;}],
+  ['MAN',()=>MAN,v=>{MAN=v;}],['APPMAN',()=>APPMAN,v=>{APPMAN=v;}],['MANALL',()=>MANALL,v=>{MANALL=v;}],['MANSEQ',()=>MANSEQ,v=>{MANSEQ=v;}],
+  ['UNDO',()=>UNDO,v=>{UNDO=v;}],['REDO',()=>REDO,v=>{REDO=v;}],['OCC_OPEN',()=>OCC_OPEN,v=>{OCC_OPEN=v;}],
+];
+const midTrunc=(s,max)=>{s=String(s);if(s.length<=max)return s;const tail=Math.min(14,Math.floor(max/3));return s.slice(0,max-tail-1)+'…'+s.slice(-tail);};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const isAct=i=>BK.mode==='multi'&&i===BK.cur;
+const itemDone=i=>isAct(i)?!!DATA:!!BK.items[i].s.DATA;
+const itemOut=i=>isAct(i)?OUT_DOC:BK.items[i].s.OUT_DOC;
+const itemWarn=i=>{const o=itemOut(i);return o?(o.residual||0)+(o.skipped||0):0;};
+const doneIdx=()=>BK.items.map((_,i)=>i).filter(itemDone);
+
+function snapBlank(){
+  return {FILE:null,DOC:null,DATA:null,MAP:{},OUT_DOC:null,PDF_JOB:null,OCR_JOB:null,OCR_BOXES:{},OCR_UI:null,
+    KEEP:new Set(),APPLIED:new Set(),VALS:{},MAN:new Map(),APPMAN:new Map(),MANALL:new Map(),MANSEQ:0,
+    UNDO:[],REDO:[],OCC_OPEN:new Set(),off:[],src:'',srcView:'text'};
+}
+function snapGet(){
+  const s={};for(const [k,g] of SLOT)s[k]=g();
+  s.off=[...off];s.src=$('src').value;s.srcView=$('sPdf').classList.contains('on')?'pdf':'text';
+  return s;
+}
+function clearResultUi(){
+  show($('prev'),false);$('prev').innerHTML='';show($('emptyPrev'),true);$('anon').value='';
+  $('meta').innerHTML='';$('legend').innerHTML='';show($('dictCard'),false);$('ulock').textContent='';$('dictInfo').textContent='';
+}
+async function syncView(){
+  if(DATA){await setView(VIEW);return;}
+  // nessun risultato per questo documento: segnaposto, senza avviare costruzioni
+  $('vPrev').classList.toggle('on',VIEW==='prev');$('vText').classList.toggle('on',VIEW==='text');$('vPdf').classList.toggle('on',VIEW==='pdf');
+  show($('viewPrev'),VIEW!=='text');show($('anon'),VIEW==='text');show($('pdfOutView'),false);updateKeepBar();
+}
+async function snapSet(s){
+  document.querySelectorAll('.kchip,.kprev').forEach(x=>x.remove());
+  for(const [k,,set] of SLOT)set(s[k]);
+  off.clear();(s.off||[]).forEach(x=>off.add(x));
+  $('src').value=s.src||'';
+  const sv=$('pdfSrcView');sv.innerHTML='';sv.classList.remove('show-ocr');show($('ocrWarn'),false);
+  if(DOC){renderPages(sv,DOC);show($('srcTabs'),true);setSrcView(s.srcView==='text'?'text':'pdf');
+    if(Object.keys(OCR_BOXES).length)drawOcrBoxes();}
+  else{show($('srcTabs'),false);setSrcView('text');}
+  renderFileBar();
+  $('pdfOutView').innerHTML='';
+  if(DATA)render(true);else clearResultUi();
+  await syncView();
+  if(DOC&&!OCR_UI)maybeStartOcr();     // documento mai aperto: stato OCR (o avvio) solo ora
+}
+
+function bkUi(){
+  const multi=BK.mode==='multi',n=BK.items.length,done=doneIdx().length;
+  $('mSingle').classList.toggle('on',!multi);$('mMulti').classList.toggle('on',multi);
+  const c=$('mCnt');c.hidden=!n;c.textContent=n;show($('mCar'),n>0);
+  $('inCard').classList.toggle('bk-multi',multi);
+  $('pdf').multiple=multi;$('src').readOnly=multi;
+  $('drop').querySelector('.t1').innerHTML=multi?tt('bk_dz_title'):tt('dz_title');
+  $('drop').querySelector('.t2').innerHTML=multi?T[L].bk_dz_sub(BK.max):tt('dz_sub');
+  show($('vPdfCar'),multi&&done>0);show($('saveAll'),multi&&done>1);
+  updateDrop();
+}
+function closeMenus(){$('docMenu').hidden=true;$('outMenu').hidden=true;}
+function openMenu(el,btn,idxs){
+  el.innerHTML='';
+  for(const i of idxs){
+    const it=BK.items[i];const b=document.createElement('button');b.type='button';b.title=it.name;
+    if(i===BK.cur)b.className='on';
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=midTrunc(it.name,44);
+    const st=document.createElement('span');st.className='st';
+    if(it.st==='loading')st.textContent=tt('bk_st_load');
+    else if(itemDone(i)){const w=itemWarn(i);st.className='st '+(w?'wn':'ok');st.textContent=w?'⚠':'✓';st.title=tt(w?'bk_st_warn':'bk_st_done');}
+    b.append(nm,st);b.onclick=()=>{closeMenus();switchTo(i);};el.appendChild(b);
+  }
+  el.hidden=false;
+  const c=el.parentNode.getBoundingClientRect(),r=btn.getBoundingClientRect();
+  el.style.top=(r.bottom-c.top+6)+'px';
+  el.style.left=Math.max(8,Math.min(r.left-c.left,c.width-el.offsetWidth-8))+'px';
+}
+async function multiTabClick(){
+  if(BK.running||BK.sw)return;
+  if(BK.mode!=='multi'){await setMode('multi');return;}
+  if(BK.items.length){if($('docMenu').hidden)openMenu($('docMenu'),$('mMulti'),BK.items.map((_,i)=>i));else closeMenus();}
+}
+function pdfTabClick(){
+  if(VIEW!=='pdf'||BK.mode!=='multi'||!doneIdx().length){setView('pdf');return;}
+  if($('outMenu').hidden)openMenu($('outMenu'),$('vPdf'),doneIdx());else closeMenus();
+}
+
+async function settle(){if(OCR_JOB)await OCR_JOB;if(PDF_JOB)await PDF_JOB;}
+async function _switch(i){
+  const it=BK.items[i];if(!it||i===BK.cur)return;
+  if(it.st==='loading'){toast(tt('bk_wait'),false);return;}
+  BK.sw=true;document.body.classList.add('bk-wait');
+  try{
+    await settle();
+    if(BK.cur>=0&&BK.items[BK.cur])BK.items[BK.cur].s=snapGet();
+    BK.cur=i;await snapSet(it.s);
+  }finally{BK.sw=false;document.body.classList.remove('bk-wait');bkUi();}
+}
+function switchTo(i){if(BK.running||BK.sw||BK.mode!=='multi')return Promise.resolve();return _switch(i);}
+
+async function setMode(m){
+  if(m===BK.mode||BK.sw||BK.running)return;
+  BK.sw=true;document.body.classList.add('bk-wait');closeMenus();
+  try{
+    await settle();
+    if(BK.mode==='single')BK.single=snapGet();
+    else if(BK.cur>=0&&BK.items[BK.cur])BK.items[BK.cur].s=snapGet();
+    BK.mode=m;
+    if(m==='single')await snapSet(BK.single||snapBlank());
+    else{if(BK.cur<0&&BK.items.length)BK.cur=BK.items.findIndex(x=>x.st!=='loading');
+         await snapSet(BK.cur>=0?BK.items[BK.cur].s:snapBlank());}
+  }finally{BK.sw=false;document.body.classList.remove('bk-wait');bkUi();}
+}
+
+/* caricamento di piu' file: ognuno fa /preview per conto suo, senza toccare il documento attivo.
+   L'OCR parte solo quando il documento diventa attivo (o dentro /analyze). */
+async function preloadItem(it,f){
+  const k=fileKind(f);if(!k)throw new Error(tt('t_drag_pdf'));
+  const s=it.s;
+  if(k==='text'){s.src=await readTextFile(f);it.st='ready';return;}
+  s.FILE=f;
+  const fd=new FormData();fd.append('file',f);
+  const r=await fetch('/preview',{method:'POST',body:fd});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.code==='pdf_locked'?tt('t_pdf_locked'):(d.error||tt('t_prev_err')));
+  s.DOC=d;s.src=d.text||'';s.srcView='pdf';it.st='ready';
+}
+async function addFiles(files){
+  const list=[...files];if(!list.length)return;
+  const room=BK.max-BK.items.length;
+  if(room<=0){toast(T[L].bk_full(BK.max),false,4000);return;}
+  const take=list.slice(0,room);
+  if(list.length>room)toast(T[L].bk_cut(room),false,4500);
+  for(const f of take){
+    const it={id:++BK.seq,name:f.name,st:'loading',s:snapBlank()};
+    BK.items.push(it);bkUi();
+    try{await preloadItem(it,f);}
+    catch(e){BK.items.splice(BK.items.indexOf(it),1);toast(f.name+': '+(e.message||tt('t_prev_err')),false,4500);}
+    if(BK.cur<0&&it.st==='ready')await _switch(BK.items.indexOf(it));
+    bkUi();
+  }
+}
+function onFiles(files){
+  const arr=[...files];if(!arr.length)return;
+  if(BK.mode==='multi'){if(!BK.running&&!BK.sw)addFiles(arr);return;}
+  if(arr.length>1)toast(tt('bk_hint_multi'),false,5000);
+  onFile(arr[0]);
+}
+async function removeActive(){
+  if(BK.cur<0||BK.running||BK.sw)return;
+  await settle();
+  const i=BK.cur;BK.items.splice(i,1);BK.cur=-1;
+  if(BK.items.length){const n=Math.min(i,BK.items.length-1);await _switch(BK.items.findIndex((x,k)=>k>=n&&x.st!=='loading')>=0?BK.items.findIndex((x,k)=>k>=n&&x.st!=='loading'):0);}
+  else await snapSet(snapBlank());
+  bkUi();
+}
+
+/* ----- "Anonimizza" in multiplo: finestra con la scelta dei documenti ----- */
+function goPressed(){if(BK.mode==='multi'){openBulk();return;}run();}
+function openBulk(){
+  if(BK.running||BK.sw)return;
+  if(BK.items.some(x=>x.st==='loading')){toast(tt('bk_wait'),false);return;}
+  if(!BK.items.length){toast(tt('bk_none'),false);return;}
+  closeMenus();BK.sel=new Set();renderBulk();$('bulkOv').hidden=false;
+}
+function closeBulk(){if(!BK.running)$('bulkOv').hidden=true;}
+function renderBulk(){
+  const ov=$('bulkOv');
+  ov.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-labelledby="bkT">'+
+    '<div class="bh"><h3 id="bkT">'+tt('bk_ov_title')+'</h3><p>'+tt('bk_ov_sub')+'</p></div>'+
+    '<div class="tools"><button class="btn ghost" id="bkAll">'+tt('bk_sel_all')+'</button><button class="btn ghost" id="bkNone">'+tt('bk_desel_all')+'</button><span class="cntsel" id="bkCnt"></span></div>'+
+    '<div class="list" id="bkList"></div>'+
+    '<div class="bf"><span class="grow"></span><button class="btn quiet" id="bkCancel">'+tt('bk_cancel')+'</button><button class="btn primary" id="bkGo"></button></div></div>';
+  const list=$('bkList');
+  BK.items.forEach((it,i)=>{
+    const row=document.createElement('label');row.className='row';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=BK.sel.has(i);cb.dataset.i=i;
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=midTrunc(it.name,46);nm.title=it.name;
+    row.append(cb,nm);
+    if(itemDone(i)){const c=document.createElement('span');c.className='bchip';c.textContent=tt('bk_again');row.appendChild(c);}
+    cb.onchange=()=>{cb.checked?BK.sel.add(i):BK.sel.delete(i);bulkCount();};
+    list.appendChild(row);
+  });
+  $('bkAll').onclick=()=>{BK.items.forEach((_,i)=>BK.sel.add(i));list.querySelectorAll('input').forEach(c=>c.checked=true);bulkCount();};
+  $('bkNone').onclick=()=>{BK.sel.clear();list.querySelectorAll('input').forEach(c=>c.checked=false);bulkCount();};
+  $('bkCancel').onclick=closeBulk;
+  $('bkGo').onclick=()=>bulkRun([...BK.sel].sort((a,b)=>a-b));
+  bulkCount();
+}
+function bulkCount(){
+  const n=BK.sel.size;
+  $('bkCnt').textContent=T[L].bk_cnt(n,BK.items.length);
+  const g=$('bkGo');g.textContent=T[L].bk_go(n);g.disabled=n===0;
+}
+function bkLock(on){
+  BK.running=on;BK.quiet=on;if(on)BK.log=[];
+  document.body.classList.toggle('bk-run',on);
+}
+async function bulkRun(idxs){
+  if(!idxs.length)return;
+  const box=$('bulkOv').querySelector('.box');
+  box.innerHTML='<div class="bh"><h3>'+tt('bk_ov_title').replace(/\?$/,'')+'</h3></div><div class="prog"><div id="bkP"></div><div class="cur" id="bkC"></div>'+
+    '<div class="progress"><span id="bkB" style="width:0"></span></div></div>'+
+    '<div class="bf"><span class="grow" id="bkS" style="font-size:12px;color:var(--muted)"></span><button class="btn ghost" id="bkStop">'+tt('bk_stop')+'</button></div>';
+  $('bkStop').onclick=()=>{BK.stop=true;$('bkStop').disabled=true;$('bkS').textContent=tt('bk_stopping');};
+  const res={ok:0,warn:0,err:[],total:idxs.length};
+  bkLock(true);BK.stop=false;
+  try{
+    for(let n=0;n<idxs.length&&!BK.stop;n++){
+      const i=idxs[n],it=BK.items[i];
+      $('bkP').textContent=T[L].bk_prog(n+1,idxs.length);$('bkC').textContent=it.name;$('bkB').style.width=Math.round(100*n/idxs.length)+'%';
+      BK.log=[];
+      try{
+        await _switch(i);
+        const ok=await run();
+        if(ok)await buildOutPdf();
+        if(ok){res.ok++;const o=OUT_DOC;if(o&&(o.residual||0)+(o.skipped||0)>0)res.warn++;}
+        else res.err.push([it.name,((BK.log.filter(l=>!l.ok).pop())||{}).msg||tt('t_error')]);
+      }catch(e){res.err.push([it.name,e.message||String(e)]);}
+    }
+  }finally{bkLock(false);}
+  const first=doneIdx()[0];
+  if(first!==undefined&&first!==BK.cur)await _switch(first);
+  bulkSummary(res);bkUi();
+}
+function bulkSummary(res){
+  const box=$('bulkOv').querySelector('.box');
+  let h='<div class="bh"><h3>'+tt(BK.stop?'bk_stopped_title':'bk_done_title')+'</h3></div><div class="sum"><div>'+T[L].bk_sum_ok(res.ok)+'</div>';
+  if(res.warn)h+='<div class="wr">'+T[L].bk_sum_warn(res.warn)+'</div>';
+  if(res.err.length){h+='<div class="err"><b>'+T[L].bk_sum_err(res.err.length)+'</b></div>';
+    for(const [n,m] of res.err)h+='<div class="err">'+escapeHtml(midTrunc(n,40))+': '+escapeHtml(m)+'</div>';}
+  h+='</div><div class="bf"><span class="grow"></span><button class="btn primary" id="bkOk">'+tt('bk_close')+'</button></div>';
+  box.innerHTML=h;$('bkOk').onclick=()=>{$('bulkOv').hidden=true;};
+}
+
+/* ----- "Salva tutti": ogni documento anonimizzato, uno dopo l'altro ----- */
+async function saveAll(){
+  if(BK.running||BK.sw)return;
+  const idxs=doneIdx();if(!idxs.length)return;
+  const prev=BK.cur;let saved=0,note='';const bad=[];
+  bkLock(true);
+  try{
+    for(const i of idxs){
+      const name=BK.items[i].name;
+      try{
+        await _switch(i);
+        if(keepDirty()){bad.push(name+': '+tt('keep_pending'));continue;}
+        const d=await buildOutPdf();
+        if(!d){bad.push(name+': '+tt('t_pdf_err'));continue;}
+        const r=await deliverPdf(d);saved++;if(r.note)note=r.note;
+        await sleep(350);                 // piu' download di fila: il browser li accetta meglio distanziati
+      }catch(e){bad.push(name+': '+(e.message||String(e)));}
+    }
+  }finally{bkLock(false);}
+  if(prev>=0&&prev!==BK.cur)await _switch(prev);
+  if(saved)showDlOk(T[L][SETTINGS.save_dir?'bk_saved_n':'bk_dl_n'](saved),SETTINGS.save_dir||'');
+  const msg=[note,...bad].filter(Boolean).join(' · ');if(msg)toast(msg,false,9000);
+  bkUi();
+}
+
 /* ================================ input ================================ */
-$('go').onclick=run;
+$('go').onclick=goPressed;
 function clearAll(){
   $('src').value='';resetDoc();
   DATA=null;show($('prev'),false);show($('emptyPrev'),true);
@@ -1400,11 +2211,19 @@ function clearAll(){
   MAP={};try{localStorage.removeItem('pii_map');}catch(e){}$('dictInfo').textContent='';
   $('pdfOutView').innerHTML='';setView('prev');updateDrop();
 }
-$('clear').onclick=clearAll;
-$('fileX').onclick=()=>{resetDoc();$('src').value='';updateDrop();};
-$('src').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')run();});
+$('clear').onclick=()=>{
+  if(BK.running||BK.sw)return;
+  clearAll();
+  if(BK.mode==='multi'){BK.items=[];BK.cur=-1;}
+  bkUi();
+};
+$('fileX').onclick=()=>{
+  if(BK.mode==='multi'){removeActive();return;}
+  resetDoc();$('src').value='';updateDrop();
+};
+$('src').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')goPressed();});
 ['input','focus','blur'].forEach(ev=>$('src').addEventListener(ev,updateDrop));
-$('pdf').onchange=e=>{const f=e.target.files[0];if(f)onFile(f);e.target.value='';};
+$('pdf').onchange=e=>{const fs=[...e.target.files];e.target.value='';onFiles(fs);};
 
 /* drag & drop su tutta la card di input */
 (()=>{const card=$('inCard');let depth=0;
@@ -1412,7 +2231,7 @@ $('pdf').onchange=e=>{const f=e.target.files[0];if(f)onFile(f);e.target.value=''
   card.addEventListener('dragover',e=>{e.preventDefault();});
   card.addEventListener('dragleave',()=>{if(--depth<=0){depth=0;card.classList.remove('drag');}});
   card.addEventListener('drop',e=>{e.preventDefault();depth=0;card.classList.remove('drag');
-    const f=e.dataTransfer.files[0];if(f)onFile(f);});
+    onFiles(e.dataTransfer.files);});
   // un file lasciato fuori dalla card non deve far navigare la finestra verso il file
   window.addEventListener('dragover',e=>e.preventDefault());
   window.addEventListener('drop',e=>e.preventDefault());
@@ -1423,7 +2242,7 @@ document.addEventListener('paste',e=>{
   const it=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));
   if(!it)return;
   e.preventDefault();const f=it.getAsFile();
-  onFile(new File([f],'screenshot.'+(f.type.split('/')[1]||'png'),{type:f.type}));
+  onFiles([new File([f],'screenshot.'+(f.type.split('/')[1]||'png'),{type:f.type})]);
 });
 
 /* scroll sincronizzato: editor (sx) <-> anteprima e testo (dx), e i due PDF fra loro */
@@ -1434,7 +2253,9 @@ linkScroll($('pdfSrcView'),$('pdfOutView'));linkScroll($('pdfOutView'),$('pdfSrc
 /* avviso: popup a click, si chiude cliccando fuori o con Esc */
 $('infoBtn').addEventListener('click',e=>{e.stopPropagation();$('infoTip').classList.toggle('open');});
 document.addEventListener('click',e=>{if(!$('infoTip').contains(e.target)&&e.target!==$('infoBtn'))$('infoTip').classList.remove('open');});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('infoTip').classList.remove('open');closeSettings();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('infoTip').classList.remove('open');closeSettings();closeMenus();closeBulk();}});
+document.addEventListener('click',e=>{if(!e.target.closest('.ddmenu')&&!e.target.closest('#mMulti')&&!e.target.closest('#vPdf'))closeMenus();});
+bkUi();
 
 /* ================================ switch dizionario ================================ */
 function renderMapping(){
@@ -1472,7 +2293,7 @@ function renderOcrPill(){
 async function openSettings(tab){
   await loadSettings();
   settingsTab(tab||'tags');
-  renderTags();renderOcrSettings();
+  renderTags();renderOcrSettings();renderSaveSettings();
   $('tgStatus').hidden=true;
   $('tgNote').innerHTML=(SETTINGS.env_override?'<b>'+tt('tg_env')+'</b><br>':'')+T[L].tg_note(escapeHtml(SETTINGS.config_path||''));
   try{const c=await (await fetch('/config')).json();$('cfgHost').value=c.host||'127.0.0.1';$('cfgPort').value=c.port||5005;}catch(e){}
@@ -1485,7 +2306,7 @@ function closeSettings(){
 }
 $('setOverlay').addEventListener('click',e=>{if(e.target===$('setOverlay'))closeSettings();});
 function settingsTab(t){
-  for(const [k,id,p] of [['tags','mtTags','mpTags'],['ocr','mtOcr','mpOcr'],['server','mtServer','mpServer']]){
+  for(const [k,id,p] of [['tags','mtTags','mpTags'],['ocr','mtOcr','mpOcr'],['save','mtSave','mpSave'],['server','mtServer','mpServer']]){
     $(id).classList.toggle('on',k===t);$(p).classList.toggle('on',k===t);}
 }
 /* -- tag -- */
@@ -1544,6 +2365,28 @@ async function saveOcr(obj){
   }
 }
 function toggleSeals(){saveOcr({ocr_redact_seals:!(SETTINGS.ocr_redact_seals!==false)});OUT_DOC=null;}
+/* -- salvataggio -- */
+function renderSaveSettings(){
+  const i=$('saveDir');i.value=SETTINGS.save_dir||'';i.placeholder=SETTINGS.default_save_dir||'';
+  show($('saveBrowse'),!!SETTINGS.can_browse);$('svStatus').hidden=true;
+}
+function svStatus(ok,msg){const st=$('svStatus');st.hidden=false;st.className='status '+(ok?'ok':'fail');st.textContent=msg;}
+async function saveSaveDir(val){
+  const v=(val===undefined?$('saveDir').value:val).trim();
+  try{await saveSettings({save_dir:v});}
+  catch(e){svStatus(false,e.message||tt('tg_err'));return;}
+  renderSaveSettings();svStatus(true,v?tt('sv_saved')+': '+SETTINGS.save_dir:tt('sv_cleared'));
+}
+async function browseSaveDir(){
+  const b=$('saveBrowse');b.disabled=true;
+  try{
+    const r=await fetch('/pick-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();
+    if(!r.ok){svStatus(false,d.error||tt('tg_err'));return;}
+    if(d.path){$('saveDir').value=d.path;await saveSaveDir(d.path);}   // "" = ha annullato
+  }catch(e){svStatus(false,tt('tg_err'));}
+  finally{b.disabled=false;}
+}
 /* -- server -- */
 async function checkPort(){
   const h=$('cfgHost').value.trim(),p=parseInt($('cfgPort').value);

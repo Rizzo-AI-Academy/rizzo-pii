@@ -15,7 +15,8 @@ Nei PDF fillable (AcroForm) il valore sta nel widget, non nel content stream:
 REDACT_ANNOT = 12
 
 
-def collect_readable_text(doc, redact_annot_type=REDACT_ANNOT, page_text=None):
+def collect_readable_text(doc, redact_annot_type=REDACT_ANNOT, page_text=None,
+                          spans=None):
     """TUTTO il testo leggibile: pagine + annotazioni + campi modulo + segnalibri.
 
     `doc` e' un iterabile di pagine con `get_text()`, `annots()`, `widgets()`
@@ -23,12 +24,17 @@ def collect_readable_text(doc, redact_annot_type=REDACT_ANNOT, page_text=None):
     importarlo. Da solo non vede il testo dentro immagini raster: per le pagine
     scansionate il chiamante passa `page_text` = {indice pagina: testo OCR}, che
     prende il posto del layer di testo di quella pagina.
+
+    `spans`: se e' una lista, viene riempita con (inizio, fine, pagina) per ogni pezzo
+    del testo restituito (pagina 0-based; None per i segnalibri). Serve a sapere in
+    che pagina cade un'entita' dato il suo offset nel testo.
     """
-    parts = []
+    parts, owners = [], []
     page_text = page_text or {}
     for i, page in enumerate(doc):
         override = page_text.get(i)
         parts.append(override if override is not None else (page.get_text() or ""))
+        owners.append(i)
         try:
             for a in page.annots() or ():
                 if a.type[0] == redact_annot_type:
@@ -44,8 +50,15 @@ def collect_readable_text(doc, redact_annot_type=REDACT_ANNOT, page_text=None):
                     parts.append(val)
         except Exception:
             pass
+        owners.extend([i] * (len(parts) - len(owners)))   # annotazioni/campi: stessa pagina
     try:
         parts.extend(str(e[1] or "") for e in (doc.get_toc(simple=True) or ()))
     except Exception:
         pass
+    owners.extend([None] * (len(parts) - len(owners)))     # segnalibri: nessuna pagina
+    if spans is not None:
+        pos = 0
+        for part, owner in zip(parts, owners):
+            spans.append((pos, pos + len(part), owner))
+            pos += len(part) + 1                           # +1 = il "\n" del join
     return "\n".join(parts)
