@@ -119,7 +119,8 @@ modelli in `models/<versione>/`, artefatti dei run in `experiments/<run>/`, doc 
   non solo il testo. A sinistra, appena si carica un PDF: `POST /preview` lo tiene in memoria e
   ritorna testo + numero di pagine, e la card offre due viste (**Pagine** default, **Testo**).
   A destra, dopo l'anonimizzazione, una **terza vista** accanto ad Anteprima/Testo: **PDF censurato**,
-  cioè lo stesso documento redatto con i placeholder al posto delle PII.
+  cioè lo stesso documento redatto con i placeholder al posto delle PII. **E' la scheda iniziale**
+  (`VIEW='pdf'`, anche dopo «Pulisci»); solo per il testo incollato, senza file, si passa a «Evidenziato».
   Il render è **server-side con PyMuPDF** (`page.get_pixmap` → PNG per pagina): dentro Tauri non c'è
   un viewer PDF affidabile (WebView2/WKWebView) e l'app è offline, quindi niente pdf.js da CDN.
   Le pagine sono **pigre** (`loading=lazy`) e messe in cache: un PDF di 200 pagine non costa 200 render.

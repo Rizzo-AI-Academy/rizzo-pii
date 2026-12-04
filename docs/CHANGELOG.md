@@ -5,6 +5,16 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-04 — All'avvio il Risultato mostra «PDF censurato» (`ui/index.html`)
+
+Chi carica un documento vuole vedere subito come sarà il PDF consegnato, non l'elenco
+evidenziato. La scheda «PDF censurato» è ora quella scelta all'avvio e dopo «Pulisci»; prima del
+risultato mostra il segnaposto (ora «Il documento anonimizzato apparirà qui», non più
+«anteprima con le PII evidenziate»). Per il testo incollato (nessun file) resta «Evidenziato»:
+un PDF ricostruito dal testo serve a poco. Solo UI, nessun cambiamento del server.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
