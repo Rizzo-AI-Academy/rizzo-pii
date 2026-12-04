@@ -5,6 +5,157 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-04 — Guida rapida aggiornata alle ultime funzioni (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo testi (IT/EN) della guida `?`.
+Aggiunti: sezione «Più documenti» (Documento Multiplo, fino a 10 file, scelta dei documenti,
+Salva tutti, X e Pulisci); la riga «Copri tutte le occorrenze»; le aree a mano per pezzi su
+tabelle (max 50); le due frecce circolari Indietro/Avanti e la barra delle modifiche che compare
+solo se servono; la cartella di salvataggio (Impostazioni → Salvataggio). Corretta la frase sul
+trascinamento, che diceva «solo quel punto, non le ripetizioni».
+
+---
+
+## 2026-12-03 — Guida rapida: legenda dei colori e scorciatoie (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia. Il pulsante `?`
+accanto alle Impostazioni apre una guida (IT/EN) che spiega come si usa il programma: i passi,
+la legenda dei colori del PDF censurato (viola pieno, giallo, verde tratteggiato, viola
+tratteggiato, selezione), le etichette `[TIPO_n]`, `[MANUAL_n]`, `[AREA]`, i gesti del mouse
+(clic, trascina, Maiusc+trascina, Ctrl+rotella) e le scorciatoie da tastiera. I testi stanno in
+`T.it.help` / `T.en.help`.
+
+## 2026-12-04 — «Copri tutte le occorrenze» nell'area a mano (`pdf_export.py`, `app.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Caso d'uso: il modello non riconosce un
+valore (un cognome) in un punto; selezionandolo con un'area, un clic lo copre in **tutto** il
+documento invece che solo lì.
+
+- **Server.** `POST /pdf/area` ritorna in più `all`: `[{p, k, r}]`, una voce per ogni occorrenza del
+  valore in tutte le pagine (stesso `loose_pattern` e stesso numero d'ordine `k` di `analyze`; pagine
+  OCR col testo OCR; `r` come vista, anche su pagine ruotate). `all` è vuoto se il valore è troppo
+  corto (`_too_noisy`) o se l'area dà più pezzi; tetto 300 occorrenze. `v`, `k`, `r`, `parts` invariati.
+- **UI.** Nel riquadro di conferma, se le occorrenze sono più di una, secondo pulsante «Copri tutte
+  le occorrenze (N)»: aggiunge un'area per occorrenza con un solo passo di Indietro/Avanti.
+- **Test.** 6 nuovi in `tests/test_aree_manuali.py` (più righe e pagine, una sola occorrenza, valore
+  troppo corto, confini di parola, copertura reale, pagina ruotata).
+
+---
+
+## 2026-12-04 — Aree a mano precise sulle tabelle; Indietro/Avanti come icone (`pdf_export.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia alle aree a mano (voce qui sotto).
+
+- **Un pezzo per valore.** Trascinando su più celle di una tabella l'area copriva tutto il testo
+  fra la prima e l'ultima cella toccata, cioè righe intere. `area_selections` ora divide in pezzi
+  quando fra due caratteri c'è altro testo, un a capo o un vuoto largo (oltre ~1,5 altezze di
+  carattere): una colonna di numeri dà un pezzo per numero (massimo 50, oltre si chiede un'area più
+  piccola). `POST /pdf/area` ritorna anche `parts` ([{v, k, r}]); `v`, `k`, `r` restano il primo pezzo.
+- **UI.** Indietro/Avanti diventano due icone ad arco a sinistra del pulsante schermo intero; la
+  barra col suggerimento sopra il PDF compare solo quando ci sono modifiche da applicare.
+- **Test.** 3 nuovi in `tests/test_aree_manuali.py`.
+
+---
+
+## 2026-12-03 — Divisorio trascinabile e Risultato a tutto schermo (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia, nessun cambio al
+server né ai formati: con un PDF di molte pagine la scheda "Risultato" era troppo stretta per
+leggere i riquadri.
+
+- **Divisorio** fra Documento e Risultato (`#splitter`): si trascina, si muove con le frecce
+  sinistra/destra, doppio clic = metà e metà. All'avvio parte sempre a metà e metà: la
+  posizione (20%–80%) vale finché l'app è aperta e non viene salvata. Sotto i 960 px di larghezza le schede si impilano e il divisorio sparisce.
+- **Tutto schermo**: il pulsante in alto a destra della scheda Risultato la porta a tutto schermo
+  (`.card.big`); si chiude con Esc o con lo stesso pulsante. Senza un risultato da mostrare non fa niente.
+## 2026-12-04 — Documento Multiplo: anonimizzare più file in un colpo (`app.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia a ripristino per pagina, aree a mano
+e cartella di salvataggio (#165, #167, #169).
+
+- **Schede.** Sezione 1: «Documento Singolo» (come prima) e «Documento Multiplo» (contatore e menu a
+  tendina dei file, nomi troncati a metà). Fino a 10 file con selettore, trascinamento o incolla.
+- **Anonimizza** in multiplo apre un velo con la scelta dei documenti (Seleziona/Deseleziona tutti), poi
+  li fa uno dopo l'altro con avanzamento, «Interrompi» e riepilogo.
+- **Risultato.** «PDF censurato» diventa un menu con i documenti fatti (✓ o ⚠ se restano valori in chiaro);
+  «Salva tutti» salva ogni PDF (nella cartella delle Impostazioni, o come download).
+- **Come.** Un solo documento è attivo: le variabili globali si salvano e si ricaricano al cambio,
+  dopo aver aspettato OCR e PDF in corso; dizionario separato per documento.
+- **Server.** `MAX_DOCS` (documenti in memoria) diventa `PII_MAX_DOCS`, default 24 (era 6: ogni file ne usa 2).
+
+---
+
+## 2026-12-03 — PDF censurato: valori rimasti in chiaro in giallo e aree coperte a mano (`app.py`, `pdf_export.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia al ripristino per pagina
+(voce qui sotto). Un valore che il modello o l'OCR non hanno riconosciuto restava leggibile e non
+c'era modo di coprirlo dal PDF; ora c'è.
+
+- **Giallo.** `redact_pdf` restituisce in `report["warn"]` dove sono finiti i valori residui o
+  saltati (quelli dell'avviso "N valori sono rimasti in chiaro"); l'UI li evidenzia in giallo e un
+  clic li copre.
+- **Aree a mano.** Trascinando su testo non coperto, `POST /pdf/area` risolve cosa c'è sotto
+  (parola intera, o niente: logo, immagine, testo non letto dall'OCR) e propone di coprirlo.
+  Parametro `manual` di `/analyze` e `/pdf` (opzionale: senza, comportamento invariato); etichetta
+  `MANUAL`, segnaposto `[MANUAL_n]` nel dizionario o `[AREA]` per un'area senza testo (non
+  ripristinabile). Vale per **una** occorrenza, non per tutte le uguali. Sulle pagine scansionate
+  l'area si dipinge sui pixel.
+- **Maiusc+trascina** copre solo l'area disegnata anche se tocca un riquadro vicino.
+  **Indietro/Avanti** valgono anche per le aree a mano.
+- **Test.** `tests/test_aree_manuali.py` (modello finto, come `test_keep_per_pagina.py`). Le prove
+  su scansione richiedono PyMuPDF >= 1.24 (`remove_rotation`).
+
+## 2026-12-03 — PDF censurato: ripristino per pagina (`app.py`, `pdf_export.py`, `pdf_text.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Nel "PDF censurato" un falso positivo
+(un CAP, un numero di articolo, una data di un curriculum) restava coperto in tutto il documento:
+l'unica via era disattivare l'intero tag. Ora si corregge dal PDF stesso, pagina per pagina.
+
+- **Ripristino per pagina.** Un clic su un riquadro viola (o un rettangolo trascinato su più
+  riquadri) mostra il dato in chiaro **solo in quella pagina**. L'unità è la coppia
+  (segnaposto, pagina), parametro opzionale `keep` di `/analyze`, `/pdf/preview` e `/pdf`: senza,
+  il comportamento è quello di prima. Accanto al PDF c'è la lista "pagina per pagina" (pagine
+  richiudibili, "Tutta la pagina").
+- **Una sola selezione per tutte le uscite.** PDF, testo anonimizzato, "Copia per ChatGPT" e
+  dizionario nascono dalla stessa selezione, applicata col pulsante **Applica**; **Indietro/Avanti**
+  annullano e rifanno le modifiche non ancora applicate, **Annulla** le scarta. Se si lascia in
+  chiaro tutto, `/pdf` risponde 422.
+- **Dietro le quinte.** `collect_readable_text(spans=)` registra a che pagina cade ogni pezzo di
+  testo; `analyze(spans=, keep=)` tiene stabile la numerazione dei segnaposto; `redact_pdf(keep_pages=)`
+  salta i valori ripristinati e restituisce in `report["boxes"]` la posizione dei riquadri.
+- **Test.** `tests/test_keep_per_pagina.py` importa `app.py` con un modello finto (niente torch, niente
+  pesi). Nuovo job CI `unittest-app` (flask, pymupdf, numpy) perché in CI non si saltino.
+- **Limite noto.** Il clic su un riquadro ripristina tutte le occorrenze dello stesso dato **in quella pagina**.
+## 2026-12-03 — Divisorio trascinabile e Risultato a tutto schermo (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia, nessun cambio al
+server né ai formati: con un PDF di molte pagine la scheda "Risultato" era troppo stretta per
+leggere i riquadri.
+
+- **Divisorio** fra Documento e Risultato (`#splitter`): si trascina, si muove con le frecce
+  sinistra/destra, doppio clic = metà e metà. La proporzione (20%–80%) resta fra una sessione e
+  l'altra in `localStorage`. Sotto i 960 px di larghezza le schede si impilano e il divisorio sparisce.
+- **Tutto schermo**: il pulsante in alto a destra della scheda Risultato la porta a tutto schermo
+  (`.card.big`); si chiude con Esc o con lo stesso pulsante. Senza un risultato da mostrare non fa niente.
+## 2026-12-03 — Cartella di salvataggio del PDF e conferma di download (`app.py`, `ui/index.html`)
+
+Problema: nell'app desktop (Tauri/WebView2) «PDF anonimizzato» scarica in silenzio nella
+cartella Download; l'unico avviso visibile era quello dei valori rimasti in chiaro, che
+copriva il messaggio «scaricato». Chi non lo trova pensa che il download non funzioni.
+
+- Impostazioni → **Salvataggio**: cartella scelta dall'utente (campo + «Sfoglia…» che apre la
+  finestra di sistema, dove disponibile). Preferenza `save_dir` in `prefs.json`; vuota = come prima.
+- Con la cartella impostata `POST /doc/<id>/save` scrive il file lì (percorso solo da
+  `prefs.json`, solo `application/json`, mai sovrascrive: `nome (1).pdf`, richiesta ripetuta =
+  stesso file). Se fallisce l'UI ricade sul download normale e lo dice.
+- Conferma a ogni clic su «PDF anonimizzato»: velo sfocato con spunta animata sul riquadro
+  Risultato (1,8 s, non blocca i clic) con «PDF salvato» + percorso o «Download avviato» + nome
+  file. Il toast resta solo per i valori rimasti in chiaro e per la ricaduta sul download normale.
+- Nuovo `folder_picker.py` (finestra di scelta cartella, senza dipendenze nuove). Test in
+  `tests/test_cartella_salvataggio.py`.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma

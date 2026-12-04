@@ -40,3 +40,29 @@ jobs:
       # in piu': l'inferenza del modello non e' sotto test.
       - name: unittest discover
         run: python -m unittest discover -v tests
+
+  # Stessa suite, ma con le tre dipendenze leggere che servono a importare l'app
+  # (Flask, PyMuPDF, numpy). Il modello e' finto nei test (niente torch, niente
+  # pesi): cosi' girano anche i test di app.py e del PDF (ripristino per pagina,
+  # aree a mano, anteprima, protezione con password...) che nel job sopra si
+  # saltano perche' l'app non e' importabile. Costo: ~30 s.
+  unittest-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: dipendenze leggere dell'app
+        run: python -m pip install flask pymupdf numpy
+
+      - name: unittest discover (con l'app)
+        run: python -m unittest discover -v tests

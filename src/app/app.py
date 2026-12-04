@@ -41,7 +41,8 @@ Endpoint HTTP:
   GET  /doc/<id>/file.pdf       download del documento tenuto in memoria
   GET  /settings  legenda dei tag, tag esclusi, dizionario reversibile, opzioni OCR
   POST /settings  {"excluded_tags": [...], "mapping_enabled": bool, "ocr_mode": ...,
-                  "ocr_preset": ..., "ocr_redact_seals": bool} -> salva in prefs.json
+                  "ocr_preset": ..., "ocr_redact_seals": bool, "save_dir": "..."}
+                  -> salva in prefs.json
                   (/tags e' un alias storico degli stessi due endpoint)
   GET  /config, POST /config, GET /port-check   host/porta del server
 
@@ -66,6 +67,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 from flask import Flask, Response, jsonify, request, send_from_directory
 
+import folder_picker
 import ocr
 import pdf_export
 import pdf_text
@@ -184,7 +186,8 @@ TEXT_EXTS = {".md", ".markdown", ".txt", ".text"}
 # poi tenuto in cache: aprire un PDF di 200 pagine non costa 200 render.
 # --------------------------------------------------------------------------- #
 PREVIEW_DPI = 110          # ~1150 px di larghezza su un A4: leggibile senza pesare
-MAX_DOCS = 6               # documenti tenuti in memoria (LRU, i piu' vecchi cadono)
+MAX_DOCS = int(os.environ.get("PII_MAX_DOCS", "24"))   # documenti tenuti in memoria (LRU, i piu' vecchi cadono).
+# "Documento Multiplo" carica fino a 10 file: ognuno occupa 2 posti (originale + PDF anonimizzato).
 
 _DOCS = OrderedDict()      # doc_id -> {"pdf", "pages": {n: png}, "n_pages", "name", "kind", "role"}
 _DOCS_LOCK = threading.Lock()
@@ -374,7 +377,8 @@ def _merge(cands, text):
     i tag in SOFT_REGEX_LABELS, dove la forma non ha un checksum a confermarla."""
     order = sorted(
         cands,
-        key=lambda e: (1 if e["validated"] else 0,
+        key=lambda e: (1 if e["source"] == "manuale" else 0,   # scelto a mano: vince sempre
+                       1 if e["validated"] else 0,
                        1 if (e["source"] == "regex"
                              and e["label"] not in SOFT_REGEX_LABELS) else 0,
                        e["score"], e["end"] - e["start"]),
@@ -431,8 +435,83 @@ def _norm(s):
     return re.sub(r"\s+", " ", s.strip()).casefold()
 
 
-def analyze(text, excluded=None, mapping_enabled=True):
-    """excluded = tag da NON anonimizzare: le entita' di quel tipo vengono scartate
+def _page_of(spans, pos):
+    """Pagina (0-based) del pezzo di testo che contiene l'offset `pos`; None se cade
+    fuori da ogni pagina (segnalibri, separatori). `spans` = [(inizio, fine, pagina)]."""
+    i = bisect.bisect_right(spans, pos, key=lambda sp: sp[0]) - 1
+    if i >= 0 and spans[i][0] <= pos < spans[i][1]:
+        return spans[i][2]
+    return None
+
+
+def _manual_ph(manual):
+    """{id area: placeholder} per le aree con testo scelte a mano: [MANUAL_1], [MANUAL_2]...
+    Stesso valore (normalizzato) -> stesso placeholder; numerati nell'ordine in cui
+    compaiono nell'elenco, che il client tiene stabile."""
+    order, ph_of = {}, {}
+    for it in manual or ():
+        if it.get("v"):
+            n = _norm(it["v"])
+            if n not in order:
+                order[n] = f"[MANUAL_{len(order) + 1}]"
+            ph_of[it["id"]] = order[n]
+    return ph_of
+
+
+def _manual_entities(text, spans, manual, cands=()):
+    """Entita' per le aree con testo scelte a mano: la k-esima occorrenza del testo
+    NELLA PAGINA indicata (stesso criterio con cui redact_pdf trova la zona da coprire).
+    Se l'area si sovrappone a un dato gia' riconosciuto si prende l'UNIONE dei due: con la
+    sola area il modello perderebbe la sua parte e il resto resterebbe in chiaro.
+    Ritorna (entita', id non risolti, {id: {"v", "k"} del testo davvero coperto}): la
+    terza serve al PDF, che deve coprire lo stesso intervallo."""
+    ents, unresolved, final = [], [], {}
+    if not manual or not spans:
+        return ents, unresolved, final
+    ph_of = _manual_ph(manual)
+    for it in manual:
+        if not it.get("v"):
+            continue
+        sp = next(((max(a, 0), b) for a, b, p in spans if p == it["p"]), None)
+        pat = pdf_export.loose_pattern(it["v"])
+        ms = list(pat.finditer(text[sp[0]:sp[1]])) if (sp and pat) else []
+        if it["k"] >= len(ms):
+            unresolved.append(it["id"])
+            continue
+        m = ms[it["k"]]
+        s, e = sp[0] + m.start(), sp[0] + m.end()
+        grown = True
+        while grown:                                   # unione con i dati riconosciuti che toccano l'area
+            grown = False
+            for c in cands:
+                if c["start"] < e and c["end"] > s and (c["start"] < s or c["end"] > e):
+                    s, e = max(min(s, c["start"]), sp[0]), min(max(e, c["end"]), sp[1])
+                    grown = True
+        v = re.sub(r"\s+", " ", text[s:e]).strip()
+        starts = [mm.start() for mm in pdf_export.loose_pattern(v).finditer(text[sp[0]:sp[1]])]
+        k = min(range(len(starts)), key=lambda i: abs(starts[i] - (s - sp[0]))) if starts else it["k"]
+        final[it["id"]] = {"v": v, "k": k}
+        ents.append({"label": "MANUAL", "start": s, "end": e,
+                     "score": 1.0, "validated": False, "source": "manuale",
+                     "ph_fixed": ph_of[it["id"]]})
+    return ents, unresolved, final
+
+
+def analyze(text, excluded=None, mapping_enabled=True, spans=None, keep=None, manual=None):
+    """manual = aree con testo scelte a mano dall'utente (solo PDF): [{"id", "p", "v",
+    "k"}] = la k-esima occorrenza di `v` nella pagina `p` diventa un'entita' MANUAL con
+    placeholder fisso [MANUAL_n]. Va nel testo, nel dizionario e nel PDF come le altre.
+
+    spans/keep = ripristino per pagina (solo documenti PDF). `spans` e' la mappa
+    offset->pagina di pdf_text.collect_readable_text; `keep` e' l'insieme di coppie
+    (placeholder, pagina 0-based) che l'utente ha scelto di lasciare IN CHIARO in quella
+    pagina. La numerazione dei placeholder NON cambia (si calcola su tutte le entita'),
+    cosi' le coppie restano valide fra un'analisi e la successiva; le entita' ripristinate
+    escono come testo normale e un placeholder sparisce dal dizionario solo se non e'
+    piu' usato da nessuna parte. Il PDF (pdf_export.redact_pdf) riceve lo STESSO `keep`:
+    testo, dizionario e PDF restano allineati.
+
+    excluded = tag da NON anonimizzare: le entita' di quel tipo vengono scartate
     prima della fusione, quindi il valore resta in chiaro nel testo di output.
 
     mapping_enabled=False -> anonimizzazione DEFINITIVA: nessun dizionario
@@ -447,12 +526,18 @@ def analyze(text, excluded=None, mapping_enabled=True):
     cands = model_ents + detect_regex(text)
     if excluded:
         cands = [e for e in cands if e["label"] not in excluded]
-    kept = _merge(cands, text)
+    man_ents, man_unresolved, man_final = _manual_entities(text, spans, manual, cands)
+    kept = _merge(cands + man_ents, text)
 
     # ID reversibili: stesso (label, valore-normalizzato) -> stesso placeholder.
     counters, seen, mapping = {}, {}, {}
     for e in kept:
         val = text[e["start"]:e["end"]]
+        if e.get("ph_fixed"):                     # area scelta a mano: placeholder gia' deciso
+            e["ph"] = e["ph_fixed"]
+            if mapping_enabled:
+                mapping.setdefault(e["ph"], val)
+            continue
         key = (e["label"], _norm(val))
         if key in seen:
             e["ph"] = seen[key]
@@ -464,12 +549,31 @@ def analyze(text, excluded=None, mapping_enabled=True):
                 mapping[ph] = val
             e["ph"] = ph
 
+    # pagina di ogni entita' e ripristino per pagina (vedi docstring)
+    keep = set(keep or ())
+    occ = {}                                      # (pagina, ph) -> [n, ripristinata]
+    for e in kept:
+        e["page"] = _page_of(spans, e["start"]) if spans else None
+        e["clear"] = e["page"] is not None and (e["ph"], e["page"]) in keep
+        if e["page"] is not None:
+            o = occ.setdefault((e["page"], e["ph"]), [0, e["clear"], e["label"]])
+            o[0] += 1
+    used = {e["ph"] for e in kept if not e["clear"]}
+    mapping = {ph: v for ph, v in mapping.items() if ph in used}
+
     # segmenti per la preview + testo anonimizzato + statistiche
     segments, anon, by_label, by_source, pos = [], [], {}, {}, 0
+    n_ent = 0
     for e in kept:
         if e["start"] > pos:
             segments.append({"t": text[pos:e["start"]]})
             anon.append(text[pos:e["start"]])
+        if e["clear"]:                            # in chiaro: resta com'e' nel testo
+            segments.append({"t": text[e["start"]:e["end"]]})
+            anon.append(text[e["start"]:e["end"]])
+            pos = e["end"]
+            continue
+        n_ent += 1
         seg = {
             "label": e["label"],
             "ph": e["ph"],
@@ -494,11 +598,16 @@ def analyze(text, excluded=None, mapping_enabled=True):
         "mapping_enabled": mapping_enabled,
         "n_chunks": n_chunks,
         "n_chars": len(text),
-        "n_entities": len(kept),
-        "n_unique": len(seen),
+        "n_entities": n_ent,
+        "n_unique": len(used),
         "by_label": dict(sorted(by_label.items(), key=lambda x: -x[1])),
         "by_source": by_source,
         "excluded_tags": sorted(excluded),
+        "manual_unresolved": man_unresolved,      # aree a mano il cui testo non si ritrova
+        "manual_final": man_final,                # testo davvero coperto (area + dati toccati)
+        # una riga per (pagina, placeholder): e' la lista "per pagina" della UI. Solo PDF.
+        "occurrences": [{"page": p, "ph": ph, "label": lab, "n": n, "clear": clr}
+                        for (p, ph), (n, clr, lab) in sorted(occ.items())] if spans else None,
     }
 
 
@@ -758,13 +867,82 @@ def _ocr_info(res):
             "elapsed": res.get("elapsed"), "available": res.get("available")}
 
 
+def _parse_keep(raw):
+    """Parametro `keep`: lista di coppie [placeholder, pagina 0-based] (JSON, anche
+    come stringa) = valori da lasciare in chiaro in quella pagina. Ritorna un set di
+    tuple; input malformato -> _ReqError (meglio fermarsi che anonimizzare di meno
+    senza dirlo)."""
+    if raw in (None, "", []):
+        return set()
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        out = {(str(ph), int(pg)) for ph, pg in data}
+    except (ValueError, TypeError):
+        raise _ReqError("Parametro keep non valido: attese coppie [placeholder, pagina].")
+    if len(out) > 20000:
+        raise _ReqError("Parametro keep troppo grande.")
+    return out
+
+
+def _parse_manual(raw):
+    """Parametro `manual`: aree scelte a mano (JSON, anche come stringa). Ognuna:
+    {"id", "p" (pagina 0-based), "v" (testo sotto l'area, "" se non c'e'), "k" (numero
+    d'ordine dell'occorrenza), "r" ([x0,y0,x1,y1] come visto), "ph" (solo per le zone
+    gia' riconosciute ma lasciate in chiaro: copre quella zona col suo placeholder)}.
+    Input malformato -> _ReqError."""
+    if raw in (None, "", []):
+        return []
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        out = []
+        for it in data:
+            item = {"id": str(it["id"])[:40], "p": int(it["p"]),
+                    "v": str(it.get("v") or "")[:pdf_export.MAX_MANUAL_LEN],
+                    "k": max(0, int(it.get("k") or 0))}
+            if item["p"] < 0:
+                raise ValueError("pagina")
+            if it.get("ph"):
+                item["ph"] = str(it["ph"])[:80]
+            if it.get("r") is not None:
+                r = [float(x) for x in it["r"]]
+                if len(r) != 4:
+                    raise ValueError("rettangolo")
+                item["r"] = r
+            if not item["v"] and "r" not in item:
+                raise ValueError("area senza testo ne' rettangolo")
+            out.append(item)
+    except (ValueError, TypeError, KeyError):
+        raise _ReqError("Parametro manual non valido: attese aree {id, p, v, k, r}.")
+    if len(out) > 500:
+        raise _ReqError("Troppe aree scelte a mano.")
+    return out
+
+
+def _page_spans(src, ocr_res, raw_text):
+    """Mappa offset->pagina del testo `raw_text` (quello prima dello strip) di una
+    sorgente PDF/immagine, riallineata al testo strippato. None per testo semplice.
+    Ricalcola l'estrazione con gli stessi input di _extract (OCR gia' in cache)."""
+    if src is None or src.pdf is None:
+        return None
+    lead = len(raw_text) - len(raw_text.lstrip())
+    page_text = {i: r["text"] for i, r in ((ocr_res or {}).get("pages") or {}).items()}
+    spans = []
+    with fitz.open(stream=src.pdf, filetype="pdf") as doc:
+        pdf_text.collect_readable_text(doc, page_text=page_text, spans=spans)
+    return [(a - lead, b - lead, p) for a, b, p in spans]
+
+
 @app.route("/analyze", methods=["POST"])
 def analyze_route():
     try:
         text, src, ocr_res = _load_text()
-        text = (text or "").strip()
+        raw_text = text or ""
+        text = raw_text.strip()
         if not text:
             raise _no_text_error(ocr_res)
+        keep = _parse_keep(_param("keep"))
+        manual = _parse_manual(_param("manual"))
+        spans = _page_spans(src, ocr_res, raw_text)
     except _ReqError as e:
         return e.response()
     raw_excl = _param("exclude_tags")
@@ -777,7 +955,7 @@ def analyze_route():
     excl = server_config.parse_tag_list(raw_excl) if raw_excl is not None else default_excl
     keep_map = (server_config.parse_bool(raw_map, default_map)
                 if raw_map is not None else default_map)
-    out = analyze(text, excl, keep_map)
+    out = analyze(text, excl, keep_map, spans=spans, keep=keep, manual=manual)
     out["ocr"] = _ocr_info(ocr_res)
     out["source_kind"] = src.kind if src is not None else "text"
     # Il testo originale torna solo col dizionario attivo (l'UI lo rimette nella casella
@@ -831,9 +1009,15 @@ def _build_anonymized_pdf():
     raw_excl = _param("exclude_tags")
     name = src.name if src is not None else ""
 
-    text = (text or "").strip()
+    raw_text = text or ""
+    text = raw_text.strip()
     if not text:
         raise _no_text_error(ocr_res, "anonimizzare")
+    # ripristino per pagina: stesso `keep` e stessa mappa pagine di /analyze, cosi'
+    # PDF e testo anonimizzato derivano dalla STESSA decisione (vale solo per i PDF)
+    keep = _parse_keep(_param("keep"))
+    manual = _parse_manual(_param("manual"))
+    spans = _page_spans(src, ocr_res, raw_text)
 
     stem = os.path.splitext(_safe_name(name, "documento.pdf"))[0] or "documento"
     out_name = f"{stem}_anonimizzato.pdf"
@@ -841,8 +1025,28 @@ def _build_anonymized_pdf():
     excl = (server_config.parse_tag_list(raw_excl) if raw_excl is not None
             else _get_prefs()[0])
     # mapping_enabled=True e' interno: il risultato non esce da questa funzione.
-    res = analyze(text, excl, mapping_enabled=True)
-    if not res["mapping"]:
+    res = analyze(text, excl, mapping_enabled=True, spans=spans, keep=keep, manual=manual)
+    # aree scelte a mano: coprono SOLO la zona indicata. I loro valori [MANUAL_n] stanno nel
+    # dizionario (per testo e conteggi) ma NON vanno cercati in tutto il PDF.
+    covers = []
+    if src is not None and src.pdf is not None:
+        ph_of = _manual_ph(manual)
+        for it in manual:
+            c = {"id": it["id"], "p": it["p"],
+                 "label": ph_of.get(it["id"]) or it.get("ph") or "[AREA]"}
+            if it.get("v"):
+                fin = res["manual_final"].get(it["id"]) or {"v": it["v"], "k": it["k"]}
+                c["v"], c["k"] = fin["v"], fin["k"]
+            elif "r" in it:
+                c["r"] = it["r"]
+            else:
+                continue
+            covers.append(c)
+    pdf_mapping = {ph: v for ph, v in res["mapping"].items() if not ph.startswith("[MANUAL_")}
+    if not res["mapping"] and not covers:
+        if keep and res["occurrences"]:
+            raise _ReqError("Hai lasciato in chiaro tutti i dati: non resta "
+                            "niente da anonimizzare nel PDF.", 422)
         raise _ReqError("Nessuna PII trovata: non c'e' niente da "
                         "anonimizzare in questo documento.", 422)
 
@@ -851,11 +1055,15 @@ def _build_anonymized_pdf():
         seals = (server_config.parse_bool(seals, True) if seals is not None
                  else _get_ocr_prefs()[2])
         try:
+            keep_pages = {}
+            for ph, pg in keep:
+                keep_pages.setdefault(pg, set()).add(ph)
             out, report = pdf_export.redact_pdf(
-                src.pdf, res["mapping"], ocr_pages=(ocr_res or {}).get("pages"),
-                redact_seals=seals)
+                src.pdf, pdf_mapping, ocr_pages=(ocr_res or {}).get("pages"),
+                redact_seals=seals, keep_pages=keep_pages, covers=covers)
         except pdf_export.PdfError as e:
             raise _ReqError(str(e))
+        report["manual_unresolved"] = res.get("manual_unresolved", [])
         if report["occurrences"] == 0:
             hint = ("" if (ocr_res or {}).get("ocr_pages") else
                     " Se il documento e' una scansione, attiva l'OCR (modalita' "
@@ -905,9 +1113,43 @@ def pdf_preview_route():
         "residual": len(report.get("residual", [])),
         "skipped": len(report.get("skipped", [])),
         "not_found": len(report.get("not_found", [])),
+        "boxes": report.get("boxes", []),
+        "warn": report.get("warn", []),                   # valori rimasti in chiaro: l'UI li evidenzia
+        "manual_unresolved": report.get("manual_unresolved", []),
         "ocr_pages": [i + 1 for i in report.get("ocr_pages", [])],
         "seals": report.get("seals", 0),
     })
+
+
+@app.route("/pdf/area", methods=["POST"])
+def pdf_area_route():
+    """Cosa c'e' sotto un rettangolo disegnato sul PDF: ritorna il testo (e il numero
+    d'ordine dell'occorrenza) che l'utente sta per far coprire, o "empty" se sotto non
+    c'e' testo leggibile. Parametri: doc_id (documento caricato), p (pagina 0-based),
+    r = [x0, y0, x1, y1] in punti della pagina come vista."""
+    try:
+        src = _read_source()
+        if src is None or src.pdf is None:
+            raise _ReqError("Serve un documento PDF o un'immagine caricato.")
+        try:
+            pno = int(_param("p"))
+            raw = _param("r")
+            rect = [float(x) for x in (json.loads(raw) if isinstance(raw, str) else raw)]
+            if len(rect) != 4:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise _ReqError("Parametri non validi: attesi p (pagina) e r ([x0,y0,x1,y1]).")
+        _text, res = _extract(src, *_ocr_options(src))      # OCR gia' in cache dopo /ocr
+        try:
+            pages = (res or {}).get("pages") or {}
+            out = pdf_export.resolve_area(src.pdf, pno, rect, pages.get(pno), pages)
+        except pdf_export.PdfError as e:
+            raise _ReqError(str(e))
+    except _ReqError as e:
+        return e.response()
+    except PdfLocked as e:
+        return _ReqError(f"Impossibile leggere il file: {e}", 400, "pdf_locked").response()
+    return jsonify(out)
 
 
 # --------------------------------------------------------------------------- #
@@ -1095,6 +1337,72 @@ def doc_file(doc_id):
     return resp
 
 
+_SAVE_LOCK = threading.Lock()
+
+
+def _unique_path(folder, name):
+    """Percorso libero in `folder`: "x.pdf", poi "x (1).pdf", "x (2).pdf"... Non sovrascrive
+    mai un file che c'e' gia'."""
+    stem, ext = os.path.splitext(name)
+    for i in range(0, 1000):
+        p = Path(folder) / (name if i == 0 else f"{stem} ({i}){ext}")
+        if not p.exists():
+            return p
+    raise OSError("Troppi file con lo stesso nome nella cartella.")
+
+
+@app.route("/doc/<doc_id>/save", methods=["POST"])
+def doc_save(doc_id):
+    """Salva il PDF anonimizzato nella cartella scelta nelle Impostazioni (`save_dir`).
+    Il percorso NON arriva dalla richiesta: solo da prefs.json. Chiede application/json
+    (una pagina di un altro sito non puo' mandarla senza il permesso del server) e non
+    sovrascrive mai un file esistente. 409 se non c'e' nessuna cartella impostata (l'UI
+    allora scarica come prima), 400 se la cartella non e' piu' scrivibile."""
+    if not request.is_json:
+        return jsonify({"error": "Serve application/json."}), 415
+    d = _get_doc(doc_id)
+    if d is None or d.get("role") != "output":
+        return jsonify({"error": "Documento non piu' disponibile."}), 404
+    folder = server_config.load_prefs()["save_dir"]
+    if not folder:
+        return jsonify({"error": "Nessuna cartella di salvataggio impostata."}), 409
+    ok, why = server_config.check_save_dir(folder)
+    if not ok:
+        return jsonify({"error": f"Cartella di salvataggio non utilizzabile: {why}"}), 400
+    # Una richiesta ripetuta per lo stesso documento (il browser rinvia una POST se la
+    # connessione cade, o doppio clic) non deve creare "nome (1).pdf": se il file che
+    # abbiamo scritto prima c'e' ancora nella stessa cartella, lo si riconferma.
+    with _SAVE_LOCK:
+        prev = d.get("saved_path")
+        if prev and Path(prev).parent == Path(folder) and Path(prev).is_file():
+            target = Path(prev)
+        else:
+            try:
+                target = _unique_path(folder, d["name"])
+                with open(target, "xb") as f:      # "x": fallisce se nel frattempo esiste
+                    f.write(d["pdf"])
+            except OSError as e:
+                return jsonify({"error": f"Salvataggio non riuscito: {e}"}), 400
+            d["saved_path"] = str(target)
+    return jsonify({"ok": True, "path": str(target), "folder": str(target.parent),
+                    "filename": target.name})
+
+
+@app.route("/pick-folder", methods=["POST"])
+def pick_folder_route():
+    """Apre la finestra di scelta cartella del sistema (solo sulla macchina del server)
+    e ritorna {"path": "..."} ("" se l'utente annulla). 501 se non c'e' una finestra."""
+    if not request.is_json:
+        return jsonify({"error": "Serve application/json."}), 415
+    if not folder_picker.available():
+        return jsonify({"error": "Su questo computer non posso aprire la finestra di scelta "
+                                 "cartella: scrivi il percorso a mano."}), 501
+    try:
+        return jsonify({"path": folder_picker.pick_folder()})
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 500
+
+
 # --------------------------------------------------------------------------- #
 # Impostazioni: legenda dei tag, tag esclusi, dizionario reversibile on/off
 # (/tags resta come alias storico dello stesso endpoint)
@@ -1111,6 +1419,9 @@ def settings_get():
         "ocr_mode": o_mode,
         "ocr_preset": o_preset,
         "ocr_redact_seals": o_seals,
+        "save_dir": server_config.load_prefs()["save_dir"],
+        "default_save_dir": str(Path.home() / "Downloads"),
+        "can_browse": folder_picker.available(),
         "ocr": ocr.status(),
         "config_path": str(server_config.prefs_path()),
         "env_override": "PII_EXCLUDE_TAGS" in os.environ or "PII_MAPPING" in os.environ,
@@ -1135,12 +1446,19 @@ def settings_post():
         return jsonify({"error": "ocr_mode: usa auto, force oppure off."}), 400
     if o_preset is not None and str(o_preset).lower() not in server_config.OCR_PRESETS:
         return jsonify({"error": "ocr_preset: usa fast, balanced oppure accurate."}), 400
-    if all(v is None for v in (tags, mapping, o_mode, o_preset, o_seals)):
-        return jsonify({"error": "Niente da salvare: passa excluded_tags, mapping_enabled "
-                                 "o un'opzione ocr_*."}), 400
+    save_dir = data.get("save_dir")
+    if save_dir is not None:
+        save_dir = server_config.parse_save_dir(save_dir)
+        if save_dir:                           # "" = torna al download del browser
+            ok, why = server_config.check_save_dir(save_dir)
+            if not ok:
+                return jsonify({"error": why}), 400
+    if all(v is None for v in (tags, mapping, o_mode, o_preset, o_seals, save_dir)):
+        return jsonify({"error": "Niente da salvare: passa excluded_tags, mapping_enabled, "
+                                 "save_dir o un'opzione ocr_*."}), 400
     saved = server_config.save_prefs(excluded_tags=tags, mapping_enabled=mapping,
                                      ocr_mode=o_mode, ocr_preset=o_preset,
-                                     ocr_redact_seals=o_seals)
+                                     ocr_redact_seals=o_seals, save_dir=save_dir)
     with _PREFS_LOCK:
         EXCLUDED_TAGS = saved["excluded_tags"]
         MAPPING_ENABLED = saved["mapping_enabled"]
@@ -1149,7 +1467,8 @@ def settings_post():
         OCR_REDACT_SEALS = saved["ocr_redact_seals"]
     return jsonify({"ok": True, "excluded_tags": EXCLUDED_TAGS,
                     "mapping_enabled": MAPPING_ENABLED, "ocr_mode": OCR_MODE,
-                    "ocr_preset": OCR_PRESET, "ocr_redact_seals": OCR_REDACT_SEALS})
+                    "ocr_preset": OCR_PRESET, "ocr_redact_seals": OCR_REDACT_SEALS,
+                    "save_dir": saved["save_dir"]})
 
 
 # --------------------------------------------------------------------------- #
