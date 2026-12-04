@@ -492,9 +492,9 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           <h2><span class="step">2</span><span data-i18n="out_title">Risultato</span></h2>
           <div class="right">
             <div class="seg">
-              <button class="on" id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
+              <button id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
               <button id="vText" onclick="setView('text')"><span data-i18n="v_text">Testo</span></button>
-              <button id="vPdf" onclick="setView('pdf')"><span data-i18n="v_opdf">PDF censurato</span></button>
+              <button class="on" id="vPdf" onclick="setView('pdf')"><span data-i18n="v_opdf">PDF censurato</span></button>
             </div>
           </div>
         </div>
@@ -502,7 +502,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           <div class="view" id="viewPrev">
             <div class="empty" id="emptyPrev">
               <img src="/assets/mascot_doc.png" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'big',textContent:'🕵️'}))">
-              <div data-i18n="empty_prev">L'anteprima con le PII evidenziate apparirà qui.</div>
+              <div data-i18n="empty_prev">Il documento anonimizzato apparirà qui.</div>
             </div>
             <div class="preview" id="prev" hidden></div>
           </div>
@@ -656,7 +656,7 @@ let SETTINGS = {};          // ultima risposta di /settings (opzioni OCR compres
 let FILE = null;            // file PDF/immagine scelto (per ricaricarlo se il server lo ha scartato)
 let DOC = null;             // documento caricato e tenuto dal server (/preview): {doc_id, n_pages, kind, ocr...}
 let OUT_DOC = null;         // PDF anonimizzato (colonna destra), generato una volta sola
-let VIEW = 'prev';          // vista attiva a destra: prev | text | pdf
+let VIEW = 'pdf';           // vista attiva a destra: prev | text | pdf (all'avvio: PDF censurato)
 let OCR_JOB = null;         // promessa dell'OCR in corso
 let OCR_BOXES = {};         // pagina (0-based) -> {size, lines:[{box,text}]} per l'overlay
 
@@ -681,7 +681,7 @@ const T = {
   t_pdf_locked:"PDF protetto da password: rimuovi la protezione e riprova",
   t_zoom_out:"Riduci zoom", t_zoom_in:"Aumenta zoom", t_zoom_reset:"Reimposta zoom",
   t_ocr_boxes:"Mostra il testo riconosciuto dall'OCR",
-  empty_prev:"L'anteprima con le PII evidenziate apparirà qui.",
+  empty_prev:"Il documento anonimizzato apparirà qui.",
   anon_ph:"Il testo anonimizzato apparirà qui.",
   copy:"Copia per ChatGPT", dl:"Dizionario", dlpdf:"PDF anonimizzato",
   t_pdf_making:"Genero il PDF…", t_pdf_ok:"PDF anonimizzato scaricato",
@@ -774,7 +774,7 @@ const T = {
   t_pdf_locked:"Password-protected PDF: remove the protection and try again",
   t_zoom_out:"Zoom out", t_zoom_in:"Zoom in", t_zoom_reset:"Reset zoom",
   t_ocr_boxes:"Show the text recognized by OCR",
-  empty_prev:"The preview with highlighted PII will appear here.",
+  empty_prev:"The anonymized document will appear here.",
   anon_ph:"The anonymized text will appear here.",
   copy:"Copy for ChatGPT", dl:"Dictionary", dlpdf:"Anonymized PDF",
   t_pdf_making:"Building the PDF…", t_pdf_ok:"Anonymized PDF downloaded",
@@ -1177,6 +1177,8 @@ async function run(){
     DATA=d;off.clear();
     // senza dizionario non tocchiamo MAP ne' il localStorage: nessuna chiave nuova nasce
     if(d.mapping_enabled!==false){MAP=d.mapping;try{localStorage.setItem('pii_map',JSON.stringify(MAP));}catch(e){}}
+    // testo incollato (nessun file): un PDF ricostruito dal testo serve a poco, si guarda l'evidenziato
+    if(!FILE&&VIEW==='pdf')await setView('prev');
     render();
     toast(T[L].pii_found(d.n_entities,d.n_unique));
   }catch(e){toast(tt('t_error')+': '+e.message,false);}
@@ -1248,8 +1250,14 @@ function render(keepPdf){
 }
 
 /* ================== viste a destra: evidenziato | testo | PDF censurato ================== */
-async function setView(v){
-  if(v==='pdf'&&!DATA&&!FILE&&!$('src').value.trim()){toast(tt('t_need_anon'),false);return;}
+async function setView(v,quiet){
+  if(v==='pdf'&&!DATA&&!FILE&&!$('src').value.trim()){
+    if(!quiet){toast(tt('t_need_anon'),false);return;}
+    // stato iniziale (o dopo "Pulisci"): scheda PDF censurato scelta, con il segnaposto vuoto
+    VIEW='pdf';
+    $('vPrev').classList.remove('on');$('vText').classList.remove('on');$('vPdf').classList.add('on');
+    show($('viewPrev'),true);show($('anon'),false);show($('pdfOutView'),false);return;
+  }
   VIEW=v;
   $('vPrev').classList.toggle('on',v==='prev');$('vText').classList.toggle('on',v==='text');
   $('vPdf').classList.toggle('on',v==='pdf');
@@ -1398,7 +1406,7 @@ function clearAll(){
   // senza queste righe il dizionario resta in MAP e su disco, e al riavvio
   // ricompare zitto al posto di quello del documento nuovo
   MAP={};try{localStorage.removeItem('pii_map');}catch(e){}$('dictInfo').textContent='';
-  $('pdfOutView').innerHTML='';setView('prev');updateDrop();
+  $('pdfOutView').innerHTML='';setView('pdf',true);updateDrop();
 }
 $('clear').onclick=clearAll;
 $('fileX').onclick=()=>{resetDoc();$('src').value='';updateDrop();};
