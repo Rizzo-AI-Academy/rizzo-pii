@@ -346,6 +346,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   .mhd{display:flex;align-items:center;gap:10px;padding:16px 18px 0}
   .mhd h3{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px}
   .mhd .ib{margin-left:auto;border:0}
+  .ib:disabled{opacity:.38;cursor:default}
   .mtabs{display:flex;gap:4px;padding:12px 18px 0;border-bottom:1px solid var(--line)}
   .mtabs button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:650;color:var(--muted);
                 padding:9px 12px;border-bottom:2px solid transparent;cursor:pointer;display:flex;align-items:center;gap:7px;
@@ -444,6 +445,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
@@ -545,6 +547,8 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
         <div class="hd">
           <h2><span class="step">2</span><span data-i18n="out_title">Risultato</span></h2>
           <div class="right">
+            <button class="ib" id="keepBack" disabled onclick="stepKeep(-1)" data-i18n-title="keep_back_t" title="Annulla l'ultima modifica"><svg class="i"><use href="#i-undo"/></svg></button>
+            <button class="ib" id="keepFwd" disabled onclick="stepKeep(1)" data-i18n-title="keep_fwd_t" title="Ripristina la modifica annullata"><svg class="i"><use href="#i-redo"/></svg></button>
             <button class="ib" id="bigBtn" onclick="toggleBig()" data-i18n-title="big_t" title="Ingrandisci il PDF anonimizzato"><svg class="i" id="bigIco" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <div class="seg">
               <button class="on" id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
@@ -555,8 +559,6 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
         </div>
         <div class="keepbar" id="keepBar" hidden>
           <span class="grow" id="keepMsg"></span>
-          <button class="btn ghost" id="keepBack" disabled onclick="stepKeep(-1)" data-i18n-title="keep_back_t">&#8630; <span data-i18n="keep_back">Indietro</span></button>
-          <button class="btn ghost" id="keepFwd" disabled onclick="stepKeep(1)" data-i18n-title="keep_fwd_t"><span data-i18n="keep_fwd">Avanti</span> &#8631;</button>
           <button class="btn ghost" id="keepUndo" hidden onclick="undoKeep()"><span data-i18n="keep_undo">Annulla</span></button>
           <button class="btn primary" id="keepApply" hidden onclick="applyKeep()"><span data-i18n="keep_apply">Applica</span></button>
         </div>
@@ -756,6 +758,7 @@ const T = {
   keep_dirty:n=>n+(n===1?" modifica non applicata":" modifiche non applicate"),
   keep_apply:"Applica", keep_undo:"Annulla", keep_back:"Indietro", keep_fwd:"Avanti",
   warn_hint:"Sono evidenziati in giallo nel PDF censurato: clic (o trascina) per coprirli.",
+  area_ask_n:n=>"Coprire "+n+" pezzi di testo: ",
   area_ask1:"Coprire «", area_ask2:"»?", area_empty:"Nessun testo riconosciuto qui. Copro comunque quest'area?",
   area_cover:"Copri", area_cancel:"Annulla", area_busy:"Leggo l'area…",
   area_tip_on:"Area coperta a mano: clic per toglierla", area_tip_off:"Area tolta: clic per coprirla di nuovo",
@@ -865,6 +868,7 @@ const T = {
   keep_dirty:n=>n+(n===1?" change not applied":" changes not applied"),
   keep_apply:"Apply", keep_undo:"Discard", keep_back:"Back", keep_fwd:"Forward",
   warn_hint:"They are highlighted in yellow in the redacted PDF: click (or drag) to cover them.",
+  area_ask_n:n=>"Cover "+n+" pieces of text: ",
   area_ask1:"Cover \"", area_ask2:"\"?", area_empty:"No text recognized here. Cover this area anyway?",
   area_cover:"Cover", area_cancel:"Cancel", area_busy:"Reading the area…",
   area_tip_on:"Area covered by hand: click to remove it", area_tip_off:"Area removed: click to cover it again",
@@ -1262,15 +1266,23 @@ async function proposeArea(pg,rect,r0){
     if(!resp.ok){toast(d.error||tt('t_error'),false,4500);prev.remove();chip.remove();return;}
   }catch(e){toast(tt('t_error')+': '+e.message,false);prev.remove();chip.remove();return;}
   if(!chip.isConnected)return;                       // nel frattempo l'utente ha fatto altro
-  prev.style.cssText=pct(d.r,sz);spot(d.r);
+  const parts=(d.parts&&d.parts.length)?d.parts:[{v:d.v,k:d.k,r:d.r}];
+  const multi=!d.empty&&parts.length>1;
+  const extra=[];                                   // un riquadro di anteprima per ogni pezzo
+  if(multi){prev.remove();for(const q of parts){const e=document.createElement('div');e.className='kprev';e.style.cssText=pct(q.r,sz);pg.appendChild(e);extra.push(e);}}
+  else prev.style.cssText=pct(d.r,sz);
+  spot(multi?parts[parts.length-1].r:d.r);
   chip.innerHTML='';
   const msg=document.createElement('span');
   if(d.empty)msg.textContent=tt('area_empty');
+  else if(multi){const b=document.createElement('b');b.textContent=tt('area_ask1').slice(-1)+parts.slice(0,4).map(q=>q.v).join(' · ')+(parts.length>4?' …':'');
+    msg.append(T[L].area_ask_n(parts.length),b,tt('area_ask2'));}
   else{const b=document.createElement('b');b.textContent=d.v;msg.append(tt('area_ask1'),b,tt('area_ask2'));}
   const ok=document.createElement('button');ok.className='btn primary';ok.textContent=tt('area_cover');
   const no=document.createElement('button');no.className='btn ghost';no.textContent=tt('area_cancel');
-  ok.onclick=()=>{prev.remove();chip.remove();addManual([{p,v:d.empty?'':d.v,k:d.k,r:d.r}]);};
-  no.onclick=()=>{prev.remove();chip.remove();};
+  const clean=()=>{prev.remove();chip.remove();extra.forEach(e=>e.remove());};
+  ok.onclick=()=>{clean();addManual(d.empty?[{p,v:'',k:d.k,r:d.r}]:parts.map(q=>({p,v:q.v,k:q.k,r:q.r})));};
+  no.onclick=clean;
   chip.append(msg,ok,no);
 }
 
@@ -1331,11 +1343,11 @@ function refreshKeepUi(){
 }
 function updateKeepBar(){
   const bar=$('keepBar');if(!bar)return;
-  const n=keepChanges(),hasBoxes=!!(OUT_DOC&&OUT_DOC.page_sizes);
-  show(bar,n>0||UNDO.length>0||REDO.length>0||(VIEW==='pdf'&&hasBoxes));
+  const n=keepChanges();
+  show(bar,n>0);
   $('keepBack').disabled=!UNDO.length;$('keepFwd').disabled=!REDO.length;
   bar.classList.toggle('dirty',n>0);
-  $('keepMsg').textContent=n>0?T[L].keep_dirty(n):tt('keep_hint');
+  $('keepMsg').textContent=n>0?T[L].keep_dirty(n):'';
   show($('keepApply'),n>0);show($('keepUndo'),n>0);
 }
 

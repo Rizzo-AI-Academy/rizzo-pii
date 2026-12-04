@@ -145,6 +145,46 @@ class AreeManuali(unittest.TestCase):
         res = pdf_export.resolve_area(pdf, 0, [r.x0 - 1, r.y0, (r.x0 + r.x1) / 2, r.y1])
         self.assertEqual(res["v"], "Rossi")
 
+    def _tabella(self):
+        """Tre righe: etichetta a sinistra, un numero a destra (come una tabella)."""
+        doc = fitz.open()
+        pg = doc.new_page(width=595, height=842)
+        for i, (nome, num) in enumerate([("Componente UR1", "0,05"), ("Componente UR2", "0,68"),
+                                         ("Componente UR3", "2,73")]):
+            pg.insert_text((60, 100 + 20 * i), nome, fontsize=12)
+            pg.insert_text((480, 100 + 20 * i), num, fontsize=12)
+        out = doc.tobytes()
+        doc.close()
+        return out
+
+    def test_area_su_colonna_di_numeri_da_un_pezzo_per_numero(self):
+        """Il rettangolo alto e stretto sulla colonna dei numeri NON copre le righe intere."""
+        pdf = self._tabella()
+        res = pdf_export.resolve_area(pdf, 0, [470, 85, 530, 145])
+        self.assertFalse(res["empty"])
+        self.assertEqual([p["v"] for p in res["parts"]], ["0,05", "0,68", "2,73"])
+        for part in res["parts"]:
+            x0, _y0, x1, _y1 = part["r"]
+            self.assertGreaterEqual(x0, 470)            # solo il numero, mai l'etichetta
+            self.assertLess(x1 - x0, 60)
+        self.assertEqual(res["v"], "0,05")              # primo pezzo anche in alto
+
+    def test_area_su_un_solo_numero_resta_un_pezzo(self):
+        pdf = self._tabella()
+        res = pdf_export.resolve_area(pdf, 0, [470, 105, 530, 120])
+        self.assertEqual([p["v"] for p in res["parts"]], ["0,68"])
+
+    def test_area_troppo_grande_chiede_un_rettangolo_piu_piccolo(self):
+        doc = fitz.open()
+        pg = doc.new_page(width=595, height=842)
+        for i in range(pdf_export.MAX_AREA_PARTS + 5):
+            pg.insert_text((60, 20 + 12 * i), "uno", fontsize=8)
+            pg.insert_text((300, 20 + 12 * i), "due", fontsize=8)
+        pdf = doc.tobytes()
+        doc.close()
+        with self.assertRaises(pdf_export.PdfError):
+            pdf_export.resolve_area(pdf, 0, [0, 0, 595, 842])
+
     def test_resolve_area_vuota(self):
         pdf = _pdf(["Testo in alto"])
         res = pdf_export.resolve_area(pdf, 0, [300, 600, 400, 700])
