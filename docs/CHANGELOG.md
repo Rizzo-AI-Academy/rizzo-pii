@@ -5,6 +5,23 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-04 — Documento Multiplo: anonimizzare più file in un colpo (`app.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia a ripristino per pagina, aree a mano
+e cartella di salvataggio (#165, #167, #169).
+
+- **Schede.** Sezione 1: «Documento Singolo» (come prima) e «Documento Multiplo» (contatore e menu a
+  tendina dei file, nomi troncati a metà). Fino a 10 file con selettore, trascinamento o incolla.
+- **Anonimizza** in multiplo apre un velo con la scelta dei documenti (Seleziona/Deseleziona tutti), poi
+  li fa uno dopo l'altro con avanzamento, «Interrompi» e riepilogo.
+- **Risultato.** «PDF censurato» diventa un menu con i documenti fatti (✓ o ⚠ se restano valori in chiaro);
+  «Salva tutti» salva ogni PDF (nella cartella delle Impostazioni, o come download).
+- **Come.** Un solo documento è attivo: le variabili globali si salvano e si ricaricano al cambio,
+  dopo aver aspettato OCR e PDF in corso; dizionario separato per documento.
+- **Server.** `MAX_DOCS` (documenti in memoria) diventa `PII_MAX_DOCS`, default 24 (era 6: ogni file ne usa 2).
+
+---
+
 ## 2026-12-03 — PDF censurato: valori rimasti in chiaro in giallo e aree coperte a mano (`app.py`, `pdf_export.py`, `ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia al ripristino per pagina
