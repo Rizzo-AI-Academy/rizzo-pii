@@ -5,6 +5,17 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-04 — Guida rapida aggiornata alle ultime funzioni (`ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo testi (IT/EN) della guida `?`.
+Aggiunti: sezione «Più documenti» (Documento Multiplo, fino a 10 file, scelta dei documenti,
+Salva tutti, X e Pulisci); la riga «Copri tutte le occorrenze»; le aree a mano per pezzi su
+tabelle (max 50); le due frecce circolari Indietro/Avanti e la barra delle modifiche che compare
+solo se servono; la cartella di salvataggio (Impostazioni → Salvataggio). Corretta la frase sul
+trascinamento, che diceva «solo quel punto, non le ripetizioni».
+
+---
+
 ## 2026-12-03 — Guida rapida: legenda dei colori e scorciatoie (`ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Solo interfaccia. Il pulsante `?`
