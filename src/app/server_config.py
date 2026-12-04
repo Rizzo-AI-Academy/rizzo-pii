@@ -29,6 +29,7 @@ import json
 import os
 import socket
 import sys
+import tempfile
 from pathlib import Path
 
 DEFAULT_HOST = "127.0.0.1"
@@ -82,6 +83,8 @@ def save_config(host: str, port: int):
 #   ocr_mode        -> auto (solo le pagine scansionate) | force (tutte) | off
 #   ocr_preset      -> fast | balanced | accurate (modelli OCR, vedi ocr.py)
 #   ocr_redact_seals-> sulle scansioni copre anche i timbri trovati dal layout
+#   save_dir        -> cartella dove salvare il PDF anonimizzato ('' = lo decide il browser/
+#                      la finestra del programma, di solito Download)
 # --------------------------------------------------------------------------- #
 PREFS_FILE = "prefs.json"
 LEGACY_PREFS_FILE = "tags.json"   # nome usato prima che il file contenesse anche il mapping
@@ -89,6 +92,7 @@ DEFAULT_MAPPING_ENABLED = True
 DEFAULT_OCR_MODE = "auto"
 DEFAULT_OCR_PRESET = "balanced"
 DEFAULT_OCR_SEALS = True
+DEFAULT_SAVE_DIR = ""
 OCR_MODES = ("auto", "force", "off")
 OCR_PRESETS = ("fast", "balanced", "accurate")
 
@@ -107,6 +111,31 @@ def parse_ocr_mode(value, default=DEFAULT_OCR_MODE) -> str:
 def parse_ocr_preset(value, default=DEFAULT_OCR_PRESET) -> str:
     s = str(value if value is not None else "").strip().lower()
     return s if s in OCR_PRESETS else default
+
+
+def parse_save_dir(value) -> str:
+    """Cartella di salvataggio come stringa ('' = non impostata). Non controlla che esista:
+    per quello c'e' check_save_dir (la cartella puo' sparire fra un avvio e l'altro)."""
+    s = str(value if value is not None else "").strip().strip('"')
+    if not s:
+        return ""
+    return str(Path(s).expanduser())
+
+
+def check_save_dir(path: str):
+    """(ok, messaggio): la cartella esiste ed e' scrivibile? Prova a crearci un file vero,
+    perche' i permessi letti con os.access non dicono tutto (OneDrive, cartelle di rete)."""
+    p = Path(path)
+    if not p.is_absolute():
+        return False, "Scrivi il percorso completo della cartella."
+    if not p.is_dir():
+        return False, "La cartella non esiste."
+    try:
+        with tempfile.TemporaryFile(dir=p):
+            pass
+    except OSError:
+        return False, "Non riesco a scrivere in questa cartella."
+    return True, ""
 
 
 def prefs_path() -> Path:
@@ -177,11 +206,12 @@ def load_prefs() -> dict:
         "ocr_mode": parse_ocr_mode(ocr_mode),
         "ocr_preset": parse_ocr_preset(ocr_preset),
         "ocr_redact_seals": parse_bool(data.get("ocr_redact_seals"), DEFAULT_OCR_SEALS),
+        "save_dir": parse_save_dir(data.get("save_dir", DEFAULT_SAVE_DIR)),
     }
 
 
 def save_prefs(excluded_tags=None, mapping_enabled=None, ocr_mode=None, ocr_preset=None,
-               ocr_redact_seals=None) -> dict:
+               ocr_redact_seals=None, save_dir=None) -> dict:
     """Scrive prefs.json unendo le chiavi passate a quelle gia' sul file (i None non toccano nulla)."""
     data = _read_prefs_file()
     if excluded_tags is not None:
@@ -194,11 +224,14 @@ def save_prefs(excluded_tags=None, mapping_enabled=None, ocr_mode=None, ocr_pres
         data["ocr_preset"] = parse_ocr_preset(ocr_preset)
     if ocr_redact_seals is not None:
         data["ocr_redact_seals"] = parse_bool(ocr_redact_seals, DEFAULT_OCR_SEALS)
+    if save_dir is not None:
+        data["save_dir"] = parse_save_dir(save_dir)
     data.setdefault("excluded_tags", [])
     data.setdefault("mapping_enabled", DEFAULT_MAPPING_ENABLED)
     data.setdefault("ocr_mode", DEFAULT_OCR_MODE)
     data.setdefault("ocr_preset", DEFAULT_OCR_PRESET)
     data.setdefault("ocr_redact_seals", DEFAULT_OCR_SEALS)
+    data.setdefault("save_dir", DEFAULT_SAVE_DIR)
     d = config_dir()
     d.mkdir(parents=True, exist_ok=True)
     (d / PREFS_FILE).write_text(json.dumps(data, indent=2), "utf-8")

@@ -46,6 +46,24 @@ l'unica via era disattivare l'intero tag. Ora si corregge dal PDF stesso, pagina
 - **Test.** `tests/test_keep_per_pagina.py` importa `app.py` con un modello finto (niente torch, niente
   pesi). Nuovo job CI `unittest-app` (flask, pymupdf, numpy) perché in CI non si saltino.
 - **Limite noto.** Il clic su un riquadro ripristina tutte le occorrenze dello stesso dato **in quella pagina**.
+## 2026-12-03 — Cartella di salvataggio del PDF e conferma di download (`app.py`, `ui/index.html`)
+
+Problema: nell'app desktop (Tauri/WebView2) «PDF anonimizzato» scarica in silenzio nella
+cartella Download; l'unico avviso visibile era quello dei valori rimasti in chiaro, che
+copriva il messaggio «scaricato». Chi non lo trova pensa che il download non funzioni.
+
+- Impostazioni → **Salvataggio**: cartella scelta dall'utente (campo + «Sfoglia…» che apre la
+  finestra di sistema, dove disponibile). Preferenza `save_dir` in `prefs.json`; vuota = come prima.
+- Con la cartella impostata `POST /doc/<id>/save` scrive il file lì (percorso solo da
+  `prefs.json`, solo `application/json`, mai sovrascrive: `nome (1).pdf`, richiesta ripetuta =
+  stesso file). Se fallisce l'UI ricade sul download normale e lo dice.
+- Conferma a ogni clic su «PDF anonimizzato»: velo sfocato con spunta animata sul riquadro
+  Risultato (1,8 s, non blocca i clic) con «PDF salvato» + percorso o «Download avviato» + nome
+  file. Il toast resta solo per i valori rimasti in chiaro e per la ricaduta sul download normale.
+- Nuovo `folder_picker.py` (finestra di scelta cartella, senza dipendenze nuove). Test in
+  `tests/test_cartella_salvataggio.py`.
+
+---
 
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
