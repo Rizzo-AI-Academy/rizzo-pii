@@ -186,7 +186,8 @@ TEXT_EXTS = {".md", ".markdown", ".txt", ".text"}
 # poi tenuto in cache: aprire un PDF di 200 pagine non costa 200 render.
 # --------------------------------------------------------------------------- #
 PREVIEW_DPI = 110          # ~1150 px di larghezza su un A4: leggibile senza pesare
-MAX_DOCS = 6               # documenti tenuti in memoria (LRU, i piu' vecchi cadono)
+MAX_DOCS = int(os.environ.get("PII_MAX_DOCS", "24"))   # documenti tenuti in memoria (LRU, i piu' vecchi cadono).
+# "Documento Multiplo" carica fino a 10 file: ognuno occupa 2 posti (originale + PDF anonimizzato).
 
 _DOCS = OrderedDict()      # doc_id -> {"pdf", "pages": {n: png}, "n_pages", "name", "kind", "role"}
 _DOCS_LOCK = threading.Lock()

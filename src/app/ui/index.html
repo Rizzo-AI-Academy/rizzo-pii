@@ -396,6 +396,58 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   #toast.ok::before{content:"✓";color:#6ee7a8;font-weight:800}
   #toast.bad::before{content:"!";color:#1c1828;background:#f2b45f;border-radius:50%;width:17px;height:17px;
                      display:grid;place-items:center;font-size:12px;font-weight:900;flex:none}
+  /* documento singolo / multiplo: schede, menu a tendina, overlay di selezione */
+  .seg.modes{min-width:0}
+  .seg.modes button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .seg.modes .cnt{background:var(--brand-soft);color:var(--brand);border-radius:999px;font-size:11px;line-height:16px;
+                  min-width:16px;padding:0 5px;text-align:center;font-weight:700}
+  .seg.modes .cnt[hidden],.car[hidden]{display:none}
+  .car{display:inline-flex;align-items:center;margin-left:1px}
+  .car .i{width:13px;height:13px}
+  .ddmenu{position:absolute;z-index:50;min-width:240px;max-width:calc(100% - 16px);max-height:min(320px,60%);overflow:auto;
+          background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.2);padding:4px}
+  .ddmenu[hidden]{display:none}
+  .ddmenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;
+                 font:inherit;font-size:12.5px;padding:7px 10px;border-radius:8px;color:var(--ink);cursor:pointer}
+  .ddmenu button:hover{background:var(--sunken)}
+  .ddmenu button.on{background:var(--brand-soft);color:var(--brand);font-weight:650}
+  .ddmenu .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ddmenu .st{flex:none;font-size:11.5px;color:var(--muted)}
+  .ddmenu .st.ok{color:var(--ok);font-weight:700}
+  .ddmenu .st.wn{color:var(--warn);font-weight:700}
+  /* scheda stretta: il pulsante «Carica» resta solo icona (il titolo dice il resto) */
+  #inCard{container-type:inline-size}
+  @container (max-width:700px){#pickBtn>span{display:none}}
+  @container (max-width:600px){#inCard .hd{flex-wrap:wrap;row-gap:8px}}
+  .bulkov{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;
+          background:color-mix(in srgb,var(--surface) 55%,transparent);
+          -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+  .bulkov[hidden]{display:none}
+  .bulkov .box{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--surface);
+               border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+  .bulkov .bh{padding:14px 16px 4px}
+  .bulkov .bh h3{margin:0;font-size:15px;color:var(--ink)}
+  .bulkov .bh p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+  .bulkov .tools{display:flex;align-items:center;gap:8px;padding:8px 16px}
+  .bulkov .tools .btn,.bulkov .bf .btn{padding:6px 12px;font-size:12.5px}
+  .bulkov .tools .cntsel{margin-left:auto;font-size:12px;color:var(--muted)}
+  .bulkov .list{overflow:auto;padding:0 8px 6px;min-height:54px}
+  .bulkov label.row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--ink)}
+  .bulkov label.row:hover{background:var(--sunken)}
+  .bulkov label.row.dis{opacity:.55;cursor:default}
+  .bulkov label.row input{accent-color:var(--brand);width:16px;height:16px;flex:none;margin:0}
+  .bulkov .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bulkov .bchip{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px}
+  .bulkov .bf{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line-2)}
+  .bulkov .bf .grow{flex:1}
+  .bulkov .prog{padding:6px 16px 8px;font-size:13px;color:var(--ink)}
+  .bulkov .prog .cur{color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bulkov .sum{padding:4px 16px 10px;font-size:13px;color:var(--ink);overflow:auto}
+  .bulkov .sum .err{color:var(--bad,#b3261e);font-size:12.5px;margin-top:4px;overflow-wrap:anywhere}
+  .bulkov .sum .wr{color:var(--muted);font-size:12.5px;margin-top:4px}
+  .inCard-multi #src::placeholder,.bk-multi #src::placeholder{color:transparent}
+  body.bk-wait,body.bk-wait *{cursor:progress}
+  body.bk-run #outCard{pointer-events:none;opacity:.75}
   /* conferma di download: velo sfocato sul riquadro Risultato + spunta animata. Dura 1,8 s in
      tutto (entra 0,2 s, resta, esce 0,3 s) e non blocca i clic. */
   .dlok{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -454,6 +506,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -500,8 +553,14 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
       <!-- input -->
       <article class="card" id="inCard">
         <div class="dragmask"><svg class="i lg"><use href="#i-upload"/></svg><span data-i18n="drop_here">Rilascia per caricare</span></div>
+        <div class="ddmenu" id="docMenu" hidden></div>
+        <div class="bulkov" id="bulkOv" hidden></div>
         <div class="hd">
-          <h2><span class="step">1</span><span data-i18n="in_title">Documento</span></h2>
+          <h2><span class="step">1</span>
+            <div class="seg modes" id="modeTabs">
+              <button class="on" id="mSingle" onclick="setMode('single')"><span data-i18n="mode_single">Documento Singolo</span></button>
+              <button id="mMulti" onclick="multiTabClick()"><span data-i18n="mode_multi">Documento Multiplo</span><span class="cnt" id="mCnt" hidden></span><span class="car" id="mCar" hidden><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div></h2>
           <div class="right">
             <div class="seg" id="srcTabs" hidden>
               <button class="on" id="sPdf" onclick="setSrcView('pdf')"><svg class="i sm"><use href="#i-file"/></svg><span data-i18n="v_pages">Pagine</span></button>
@@ -557,7 +616,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
             <div class="seg">
               <button class="on" id="vPrev" onclick="setView('prev')"><span data-i18n="v_prev">Evidenziato</span></button>
               <button id="vText" onclick="setView('text')"><span data-i18n="v_text">Testo</span></button>
-              <button id="vPdf" onclick="setView('pdf')"><span data-i18n="v_opdf">PDF censurato</span></button>
+              <button id="vPdf" onclick="pdfTabClick()"><span data-i18n="v_opdf">PDF censurato</span><span class="car" id="vPdfCar" hidden><svg class="i"><use href="#i-chev"/></svg></span></button>
             </div>
           </div>
         </div>
@@ -583,8 +642,10 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           <button class="btn primary" id="copy"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy">Copia per ChatGPT</span></button>
           <button class="btn ghost" id="dlpdf"><svg class="i"><use href="#i-download"/></svg><span data-i18n="dlpdf">PDF anonimizzato</span></button>
           <button class="btn ghost" id="dl"><svg class="i"><use href="#i-book"/></svg><span data-i18n="dl">Dizionario</span></button>
+          <button class="btn ghost" id="saveAll" hidden onclick="saveAll()"><svg class="i"><use href="#i-download"/></svg><span data-i18n="bk_saveall">Salva tutti</span></button>
           <span class="hint grow" id="ulock" style="text-align:right"></span>
         </div>
+        <div class="ddmenu" id="outMenu" hidden></div>
         <div class="dlok" id="dlok" role="status" aria-live="polite" hidden>
           <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
           <div class="t" id="dlokT"></div><div class="s" id="dlokS"></div>
@@ -748,6 +809,8 @@ let FILE = null;            // file PDF/immagine scelto (per ricaricarlo se il s
 let DOC = null;             // documento caricato e tenuto dal server (/preview): {doc_id, n_pages, kind, ocr...}
 let OUT_DOC = null;         // PDF anonimizzato (colonna destra), generato una volta sola
 let VIEW = 'prev';          // vista attiva a destra: prev | text | pdf
+// documento singolo / multiplo (vedi il blocco "documento singolo / multiplo" piu' sotto)
+const BK = {mode:'single', items:[], cur:-1, single:null, sw:false, running:false, stop:false, quiet:false, log:[], sel:new Set(), seq:0, max:10};
 let OCR_JOB = null;         // promessa dell'OCR in corso
 let OCR_BOXES = {};         // pagina (0-based) -> {size, lines:[{box,text}]} per l'overlay
 let KEEP = new Set();       // "placeholder|pagina" scelti IN CHIARO (selezione in corso)
@@ -794,6 +857,23 @@ const T = {
   occ_page:n=>"Pagina "+n, occ_all:"Tutta la pagina",
   t_pdf_making:"Genero il PDF…", t_pdf_ok:"PDF anonimizzato scaricato",
   dlok_saved:"PDF salvato", dlok_dl:"Download avviato",
+  mode_single:"Documento Singolo", mode_multi:"Documento Multiplo",
+  bk_dz_title:"Trascina qui più documenti",
+  bk_dz_sub:n=>"Fino a "+n+" file alla volta: PDF, scansioni, foto, .md, .txt. Poi premi «Anonimizza» e scegli quali.",
+  bk_ov_title:"Quali documenti vuoi anonimizzare?", bk_ov_sub:"Scegline uno o più, oppure selezionali tutti.",
+  bk_sel_all:"Seleziona tutti", bk_desel_all:"Deseleziona tutti", bk_cancel:"Annulla", bk_close:"Chiudi", bk_stop:"Interrompi",
+  bk_go:n=>"Anonimizza ("+n+")", bk_cnt:(n,t)=>n+" di "+t+" selezionati",
+  bk_again:"già anonimizzato: si rifà", bk_loading:"carico…",
+  bk_prog:(i,n)=>"Documento "+i+" di "+n, bk_stopping:"Mi fermo dopo questo documento…",
+  bk_done_title:"Fatto", bk_stopped_title:"Interrotto",
+  bk_sum_ok:n=>n+(n===1?" documento anonimizzato":" documenti anonimizzati"),
+  bk_sum_warn:n=>n+(n===1?" ha valori rimasti in chiaro":" hanno valori rimasti in chiaro")+" (⚠ nel menu, in giallo nel PDF censurato).",
+  bk_sum_err:n=>n+(n===1?" non riuscito:":" non riusciti:"),
+  bk_full:n=>"Massimo "+n+" documenti alla volta.", bk_cut:n=>"Ne ho caricati solo "+n+": il resto supera il limite.",
+  bk_wait:"Attendi: i documenti si stanno ancora caricando.", bk_none:"Carica prima almeno un documento.",
+  bk_hint_multi:"Hai trascinato più file: per caricarli insieme usa «Documento Multiplo».",
+  bk_saveall:"Salva tutti", bk_saved_n:n=>n+(n===1?" PDF salvato":" PDF salvati"), bk_dl_n:n=>n+(n===1?" download avviato":" download avviati"),
+  bk_st_done:"anonimizzato", bk_st_warn:"anonimizzato, con valori rimasti in chiaro", bk_st_load:"carico…",
   t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Ho usato il download normale: «"+n+"».",
   t_pdf_err:"Errore nella creazione del PDF",
   t_pdf_warn:(r,s)=>"Attenzione: "+(r+s)+" valori sono rimasti in chiaro ("+r+" non redatti, "+s+" troppo corti per essere cercati). Controlla il file prima di condividerlo.",
@@ -907,6 +987,23 @@ const T = {
   occ_page:n=>"Page "+n, occ_all:"Whole page",
   t_pdf_making:"Building the PDF…", t_pdf_ok:"Anonymized PDF downloaded",
   dlok_saved:"PDF saved", dlok_dl:"Download started",
+  mode_single:"Single document", mode_multi:"Multiple documents",
+  bk_dz_title:"Drop several documents here",
+  bk_dz_sub:n=>"Up to "+n+" files at a time: PDF, scans, photos, .md, .txt. Then press “Anonymize” and choose which.",
+  bk_ov_title:"Which documents do you want to anonymize?", bk_ov_sub:"Pick one or more, or select them all.",
+  bk_sel_all:"Select all", bk_desel_all:"Deselect all", bk_cancel:"Cancel", bk_close:"Close", bk_stop:"Stop",
+  bk_go:n=>"Anonymize ("+n+")", bk_cnt:(n,t)=>n+" of "+t+" selected",
+  bk_again:"already anonymized: redone", bk_loading:"loading…",
+  bk_prog:(i,n)=>"Document "+i+" of "+n, bk_stopping:"Stopping after this document…",
+  bk_done_title:"Done", bk_stopped_title:"Stopped",
+  bk_sum_ok:n=>n+(n===1?" document anonymized":" documents anonymized"),
+  bk_sum_warn:n=>n+(n===1?" has values left in clear":" have values left in clear")+" (⚠ in the menu, yellow in the redacted PDF).",
+  bk_sum_err:n=>n+(n===1?" failed:":" failed:"),
+  bk_full:n=>"At most "+n+" documents at a time.", bk_cut:n=>"Only "+n+" loaded: the rest is over the limit.",
+  bk_wait:"Wait: the documents are still loading.", bk_none:"Load at least one document first.",
+  bk_hint_multi:"You dropped several files: to load them together use “Multiple documents”.",
+  bk_saveall:"Save all", bk_saved_n:n=>n+(n===1?" PDF saved":" PDFs saved"), bk_dl_n:n=>n+(n===1?" download started":" downloads started"),
+  bk_st_done:"anonymized", bk_st_warn:"anonymized, with values left in clear", bk_st_load:"loading…",
   t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Used the normal download instead: “"+n+"”.",
   t_pdf_err:"Error while creating the PDF",
   t_pdf_warn:(r,s)=>"Warning: "+(r+s)+" values were left in clear ("+r+" not redacted, "+s+" too short to be searched safely). Check the file before sharing it.",
@@ -1003,6 +1100,7 @@ function applyLang(l){
   renderMapping();renderFileBar();renderOcrPill();
   if($('setOverlay').classList.contains('open')){renderTags();renderOcrSettings();}
   if(DATA) render(true);
+  bkUi();
 }
 
 /* ================================ tema ================================ */
@@ -1038,7 +1136,7 @@ function colors(label){const h=hue(label);
     ? {bg:`hsl(${h} 26% 20%)`,bd:`hsl(${h} 28% 36%)`,tx:`hsl(${h} 62% 82%)`}
     : {bg:`hsl(${h} 56% 96%)`,bd:`hsl(${h} 42% 81%)`,tx:`hsl(${h} 40% 36%)`};}
 
-function toast(msg,ok=true,ms=2000){const t=$('toast');t.textContent=msg;t.className='show '+(ok?'ok':'bad');
+function toast(msg,ok=true,ms=2000){if(BK.quiet){BK.log.push({msg,ok});return;}const t=$('toast');t.textContent=msg;t.className='show '+(ok?'ok':'bad');
   clearTimeout(t._t);t._t=setTimeout(()=>t.className='',ms);}
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
 function show(el,on){el.hidden=!on;}
@@ -1411,7 +1509,9 @@ function setSrcView(v){
   show($('pdfSrcView'),!!p);show($('editor'),!p);
   updateDrop();
 }
-function updateDrop(){show($('drop'),!$('src').value&&!FILE&&document.activeElement!==$('src'));}
+function updateDrop(){
+  show($('drop'),BK.mode==='multi'?BK.items.length===0:(!$('src').value&&!FILE&&document.activeElement!==$('src')));
+}
 
 function resetDoc(){
   FILE=null;DOC=null;OCR_BOXES={};OUT_DOC=null;KEEP=new Set();APPLIED=new Set();VALS={};UNDO=[];REDO=[];OCC_OPEN=new Set();
@@ -1584,6 +1684,7 @@ async function run(keepMode){
     if(d.mapping_enabled!==false){MAP=d.mapping;try{localStorage.setItem('pii_map',JSON.stringify(MAP));}catch(e){}}
     render();
     if(!keepMode)toast(T[L].pii_found(d.n_entities,d.n_unique));
+    return true;
   }catch(e){toast(tt('t_error')+': '+e.message,false);}
   finally{go.disabled=false;go.innerHTML=old;}
 }
@@ -1829,8 +1930,277 @@ $('dictFile').onchange=e=>{const f=e.target.files[0];if(!f)return;
     toast(tt('t_dict_loaded'));}catch{toast(tt('t_json_invalid'),false);}};
   r.readAsText(f);};
 
+/* ===================== documento singolo / multiplo =====================
+   Un solo documento e' "attivo": le variabili globali (FILE, DOC, DATA, KEEP...) sono le sue.
+   Gli altri stanno in BK.items[i].s (una fotografia). Cambiare documento = salvare le globali
+   nell'elemento vecchio, caricare quelle del nuovo e ridisegnare con le funzioni di sempre.
+   Prima di cambiare si aspettano l'OCR e la costruzione del PDF in corso, cosi' ogni risultato
+   resta nel documento che l'ha chiesto. */
+const SLOT=[
+  ['FILE',()=>FILE,v=>{FILE=v;}],['DOC',()=>DOC,v=>{DOC=v;}],['DATA',()=>DATA,v=>{DATA=v;}],['MAP',()=>MAP,v=>{MAP=v;}],
+  ['OUT_DOC',()=>OUT_DOC,v=>{OUT_DOC=v;}],['PDF_JOB',()=>PDF_JOB,v=>{PDF_JOB=v;}],['OCR_JOB',()=>OCR_JOB,v=>{OCR_JOB=v;}],
+  ['OCR_BOXES',()=>OCR_BOXES,v=>{OCR_BOXES=v;}],['OCR_UI',()=>OCR_UI,v=>{OCR_UI=v;}],
+  ['KEEP',()=>KEEP,v=>{KEEP=v;}],['APPLIED',()=>APPLIED,v=>{APPLIED=v;}],['VALS',()=>VALS,v=>{VALS=v;}],
+  ['MAN',()=>MAN,v=>{MAN=v;}],['APPMAN',()=>APPMAN,v=>{APPMAN=v;}],['MANALL',()=>MANALL,v=>{MANALL=v;}],['MANSEQ',()=>MANSEQ,v=>{MANSEQ=v;}],
+  ['UNDO',()=>UNDO,v=>{UNDO=v;}],['REDO',()=>REDO,v=>{REDO=v;}],['OCC_OPEN',()=>OCC_OPEN,v=>{OCC_OPEN=v;}],
+];
+const midTrunc=(s,max)=>{s=String(s);if(s.length<=max)return s;const tail=Math.min(14,Math.floor(max/3));return s.slice(0,max-tail-1)+'…'+s.slice(-tail);};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const isAct=i=>BK.mode==='multi'&&i===BK.cur;
+const itemDone=i=>isAct(i)?!!DATA:!!BK.items[i].s.DATA;
+const itemOut=i=>isAct(i)?OUT_DOC:BK.items[i].s.OUT_DOC;
+const itemWarn=i=>{const o=itemOut(i);return o?(o.residual||0)+(o.skipped||0):0;};
+const doneIdx=()=>BK.items.map((_,i)=>i).filter(itemDone);
+
+function snapBlank(){
+  return {FILE:null,DOC:null,DATA:null,MAP:{},OUT_DOC:null,PDF_JOB:null,OCR_JOB:null,OCR_BOXES:{},OCR_UI:null,
+    KEEP:new Set(),APPLIED:new Set(),VALS:{},MAN:new Map(),APPMAN:new Map(),MANALL:new Map(),MANSEQ:0,
+    UNDO:[],REDO:[],OCC_OPEN:new Set(),off:[],src:'',srcView:'text'};
+}
+function snapGet(){
+  const s={};for(const [k,g] of SLOT)s[k]=g();
+  s.off=[...off];s.src=$('src').value;s.srcView=$('sPdf').classList.contains('on')?'pdf':'text';
+  return s;
+}
+function clearResultUi(){
+  show($('prev'),false);$('prev').innerHTML='';show($('emptyPrev'),true);$('anon').value='';
+  $('meta').innerHTML='';$('legend').innerHTML='';show($('dictCard'),false);$('ulock').textContent='';$('dictInfo').textContent='';
+}
+async function syncView(){
+  if(DATA){await setView(VIEW);return;}
+  // nessun risultato per questo documento: segnaposto, senza avviare costruzioni
+  $('vPrev').classList.toggle('on',VIEW==='prev');$('vText').classList.toggle('on',VIEW==='text');$('vPdf').classList.toggle('on',VIEW==='pdf');
+  show($('viewPrev'),VIEW!=='text');show($('anon'),VIEW==='text');show($('pdfOutView'),false);updateKeepBar();
+}
+async function snapSet(s){
+  document.querySelectorAll('.kchip,.kprev').forEach(x=>x.remove());
+  for(const [k,,set] of SLOT)set(s[k]);
+  off.clear();(s.off||[]).forEach(x=>off.add(x));
+  $('src').value=s.src||'';
+  const sv=$('pdfSrcView');sv.innerHTML='';sv.classList.remove('show-ocr');show($('ocrWarn'),false);
+  if(DOC){renderPages(sv,DOC);show($('srcTabs'),true);setSrcView(s.srcView==='text'?'text':'pdf');
+    if(Object.keys(OCR_BOXES).length)drawOcrBoxes();}
+  else{show($('srcTabs'),false);setSrcView('text');}
+  renderFileBar();
+  $('pdfOutView').innerHTML='';
+  if(DATA)render(true);else clearResultUi();
+  await syncView();
+  if(DOC&&!OCR_UI)maybeStartOcr();     // documento mai aperto: stato OCR (o avvio) solo ora
+}
+
+function bkUi(){
+  const multi=BK.mode==='multi',n=BK.items.length,done=doneIdx().length;
+  $('mSingle').classList.toggle('on',!multi);$('mMulti').classList.toggle('on',multi);
+  const c=$('mCnt');c.hidden=!n;c.textContent=n;show($('mCar'),n>0);
+  $('inCard').classList.toggle('bk-multi',multi);
+  $('pdf').multiple=multi;$('src').readOnly=multi;
+  $('drop').querySelector('.t1').innerHTML=multi?tt('bk_dz_title'):tt('dz_title');
+  $('drop').querySelector('.t2').innerHTML=multi?T[L].bk_dz_sub(BK.max):tt('dz_sub');
+  show($('vPdfCar'),multi&&done>0);show($('saveAll'),multi&&done>1);
+  updateDrop();
+}
+function closeMenus(){$('docMenu').hidden=true;$('outMenu').hidden=true;}
+function openMenu(el,btn,idxs){
+  el.innerHTML='';
+  for(const i of idxs){
+    const it=BK.items[i];const b=document.createElement('button');b.type='button';b.title=it.name;
+    if(i===BK.cur)b.className='on';
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=midTrunc(it.name,44);
+    const st=document.createElement('span');st.className='st';
+    if(it.st==='loading')st.textContent=tt('bk_st_load');
+    else if(itemDone(i)){const w=itemWarn(i);st.className='st '+(w?'wn':'ok');st.textContent=w?'⚠':'✓';st.title=tt(w?'bk_st_warn':'bk_st_done');}
+    b.append(nm,st);b.onclick=()=>{closeMenus();switchTo(i);};el.appendChild(b);
+  }
+  el.hidden=false;
+  const c=el.parentNode.getBoundingClientRect(),r=btn.getBoundingClientRect();
+  el.style.top=(r.bottom-c.top+6)+'px';
+  el.style.left=Math.max(8,Math.min(r.left-c.left,c.width-el.offsetWidth-8))+'px';
+}
+async function multiTabClick(){
+  if(BK.running||BK.sw)return;
+  if(BK.mode!=='multi'){await setMode('multi');return;}
+  if(BK.items.length){if($('docMenu').hidden)openMenu($('docMenu'),$('mMulti'),BK.items.map((_,i)=>i));else closeMenus();}
+}
+function pdfTabClick(){
+  if(VIEW!=='pdf'||BK.mode!=='multi'||!doneIdx().length){setView('pdf');return;}
+  if($('outMenu').hidden)openMenu($('outMenu'),$('vPdf'),doneIdx());else closeMenus();
+}
+
+async function settle(){if(OCR_JOB)await OCR_JOB;if(PDF_JOB)await PDF_JOB;}
+async function _switch(i){
+  const it=BK.items[i];if(!it||i===BK.cur)return;
+  if(it.st==='loading'){toast(tt('bk_wait'),false);return;}
+  BK.sw=true;document.body.classList.add('bk-wait');
+  try{
+    await settle();
+    if(BK.cur>=0&&BK.items[BK.cur])BK.items[BK.cur].s=snapGet();
+    BK.cur=i;await snapSet(it.s);
+  }finally{BK.sw=false;document.body.classList.remove('bk-wait');bkUi();}
+}
+function switchTo(i){if(BK.running||BK.sw||BK.mode!=='multi')return Promise.resolve();return _switch(i);}
+
+async function setMode(m){
+  if(m===BK.mode||BK.sw||BK.running)return;
+  BK.sw=true;document.body.classList.add('bk-wait');closeMenus();
+  try{
+    await settle();
+    if(BK.mode==='single')BK.single=snapGet();
+    else if(BK.cur>=0&&BK.items[BK.cur])BK.items[BK.cur].s=snapGet();
+    BK.mode=m;
+    if(m==='single')await snapSet(BK.single||snapBlank());
+    else{if(BK.cur<0&&BK.items.length)BK.cur=BK.items.findIndex(x=>x.st!=='loading');
+         await snapSet(BK.cur>=0?BK.items[BK.cur].s:snapBlank());}
+  }finally{BK.sw=false;document.body.classList.remove('bk-wait');bkUi();}
+}
+
+/* caricamento di piu' file: ognuno fa /preview per conto suo, senza toccare il documento attivo.
+   L'OCR parte solo quando il documento diventa attivo (o dentro /analyze). */
+async function preloadItem(it,f){
+  const k=fileKind(f);if(!k)throw new Error(tt('t_drag_pdf'));
+  const s=it.s;
+  if(k==='text'){s.src=await readTextFile(f);it.st='ready';return;}
+  s.FILE=f;
+  const fd=new FormData();fd.append('file',f);
+  const r=await fetch('/preview',{method:'POST',body:fd});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.code==='pdf_locked'?tt('t_pdf_locked'):(d.error||tt('t_prev_err')));
+  s.DOC=d;s.src=d.text||'';s.srcView='pdf';it.st='ready';
+}
+async function addFiles(files){
+  const list=[...files];if(!list.length)return;
+  const room=BK.max-BK.items.length;
+  if(room<=0){toast(T[L].bk_full(BK.max),false,4000);return;}
+  const take=list.slice(0,room);
+  if(list.length>room)toast(T[L].bk_cut(room),false,4500);
+  for(const f of take){
+    const it={id:++BK.seq,name:f.name,st:'loading',s:snapBlank()};
+    BK.items.push(it);bkUi();
+    try{await preloadItem(it,f);}
+    catch(e){BK.items.splice(BK.items.indexOf(it),1);toast(f.name+': '+(e.message||tt('t_prev_err')),false,4500);}
+    if(BK.cur<0&&it.st==='ready')await _switch(BK.items.indexOf(it));
+    bkUi();
+  }
+}
+function onFiles(files){
+  const arr=[...files];if(!arr.length)return;
+  if(BK.mode==='multi'){if(!BK.running&&!BK.sw)addFiles(arr);return;}
+  if(arr.length>1)toast(tt('bk_hint_multi'),false,5000);
+  onFile(arr[0]);
+}
+async function removeActive(){
+  if(BK.cur<0||BK.running||BK.sw)return;
+  await settle();
+  const i=BK.cur;BK.items.splice(i,1);BK.cur=-1;
+  if(BK.items.length){const n=Math.min(i,BK.items.length-1);await _switch(BK.items.findIndex((x,k)=>k>=n&&x.st!=='loading')>=0?BK.items.findIndex((x,k)=>k>=n&&x.st!=='loading'):0);}
+  else await snapSet(snapBlank());
+  bkUi();
+}
+
+/* ----- "Anonimizza" in multiplo: finestra con la scelta dei documenti ----- */
+function goPressed(){if(BK.mode==='multi'){openBulk();return;}run();}
+function openBulk(){
+  if(BK.running||BK.sw)return;
+  if(BK.items.some(x=>x.st==='loading')){toast(tt('bk_wait'),false);return;}
+  if(!BK.items.length){toast(tt('bk_none'),false);return;}
+  closeMenus();BK.sel=new Set();renderBulk();$('bulkOv').hidden=false;
+}
+function closeBulk(){if(!BK.running)$('bulkOv').hidden=true;}
+function renderBulk(){
+  const ov=$('bulkOv');
+  ov.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-labelledby="bkT">'+
+    '<div class="bh"><h3 id="bkT">'+tt('bk_ov_title')+'</h3><p>'+tt('bk_ov_sub')+'</p></div>'+
+    '<div class="tools"><button class="btn ghost" id="bkAll">'+tt('bk_sel_all')+'</button><button class="btn ghost" id="bkNone">'+tt('bk_desel_all')+'</button><span class="cntsel" id="bkCnt"></span></div>'+
+    '<div class="list" id="bkList"></div>'+
+    '<div class="bf"><span class="grow"></span><button class="btn quiet" id="bkCancel">'+tt('bk_cancel')+'</button><button class="btn primary" id="bkGo"></button></div></div>';
+  const list=$('bkList');
+  BK.items.forEach((it,i)=>{
+    const row=document.createElement('label');row.className='row';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=BK.sel.has(i);cb.dataset.i=i;
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=midTrunc(it.name,46);nm.title=it.name;
+    row.append(cb,nm);
+    if(itemDone(i)){const c=document.createElement('span');c.className='bchip';c.textContent=tt('bk_again');row.appendChild(c);}
+    cb.onchange=()=>{cb.checked?BK.sel.add(i):BK.sel.delete(i);bulkCount();};
+    list.appendChild(row);
+  });
+  $('bkAll').onclick=()=>{BK.items.forEach((_,i)=>BK.sel.add(i));list.querySelectorAll('input').forEach(c=>c.checked=true);bulkCount();};
+  $('bkNone').onclick=()=>{BK.sel.clear();list.querySelectorAll('input').forEach(c=>c.checked=false);bulkCount();};
+  $('bkCancel').onclick=closeBulk;
+  $('bkGo').onclick=()=>bulkRun([...BK.sel].sort((a,b)=>a-b));
+  bulkCount();
+}
+function bulkCount(){
+  const n=BK.sel.size;
+  $('bkCnt').textContent=T[L].bk_cnt(n,BK.items.length);
+  const g=$('bkGo');g.textContent=T[L].bk_go(n);g.disabled=n===0;
+}
+function bkLock(on){
+  BK.running=on;BK.quiet=on;if(on)BK.log=[];
+  document.body.classList.toggle('bk-run',on);
+}
+async function bulkRun(idxs){
+  if(!idxs.length)return;
+  const box=$('bulkOv').querySelector('.box');
+  box.innerHTML='<div class="bh"><h3>'+tt('bk_ov_title').replace(/\?$/,'')+'</h3></div><div class="prog"><div id="bkP"></div><div class="cur" id="bkC"></div>'+
+    '<div class="progress"><span id="bkB" style="width:0"></span></div></div>'+
+    '<div class="bf"><span class="grow" id="bkS" style="font-size:12px;color:var(--muted)"></span><button class="btn ghost" id="bkStop">'+tt('bk_stop')+'</button></div>';
+  $('bkStop').onclick=()=>{BK.stop=true;$('bkStop').disabled=true;$('bkS').textContent=tt('bk_stopping');};
+  const res={ok:0,warn:0,err:[],total:idxs.length};
+  bkLock(true);BK.stop=false;
+  try{
+    for(let n=0;n<idxs.length&&!BK.stop;n++){
+      const i=idxs[n],it=BK.items[i];
+      $('bkP').textContent=T[L].bk_prog(n+1,idxs.length);$('bkC').textContent=it.name;$('bkB').style.width=Math.round(100*n/idxs.length)+'%';
+      BK.log=[];
+      try{
+        await _switch(i);
+        const ok=await run();
+        if(ok)await buildOutPdf();
+        if(ok){res.ok++;const o=OUT_DOC;if(o&&(o.residual||0)+(o.skipped||0)>0)res.warn++;}
+        else res.err.push([it.name,((BK.log.filter(l=>!l.ok).pop())||{}).msg||tt('t_error')]);
+      }catch(e){res.err.push([it.name,e.message||String(e)]);}
+    }
+  }finally{bkLock(false);}
+  const first=doneIdx()[0];
+  if(first!==undefined&&first!==BK.cur)await _switch(first);
+  bulkSummary(res);bkUi();
+}
+function bulkSummary(res){
+  const box=$('bulkOv').querySelector('.box');
+  let h='<div class="bh"><h3>'+tt(BK.stop?'bk_stopped_title':'bk_done_title')+'</h3></div><div class="sum"><div>'+T[L].bk_sum_ok(res.ok)+'</div>';
+  if(res.warn)h+='<div class="wr">'+T[L].bk_sum_warn(res.warn)+'</div>';
+  if(res.err.length){h+='<div class="err"><b>'+T[L].bk_sum_err(res.err.length)+'</b></div>';
+    for(const [n,m] of res.err)h+='<div class="err">'+escapeHtml(midTrunc(n,40))+': '+escapeHtml(m)+'</div>';}
+  h+='</div><div class="bf"><span class="grow"></span><button class="btn primary" id="bkOk">'+tt('bk_close')+'</button></div>';
+  box.innerHTML=h;$('bkOk').onclick=()=>{$('bulkOv').hidden=true;};
+}
+
+/* ----- "Salva tutti": ogni documento anonimizzato, uno dopo l'altro ----- */
+async function saveAll(){
+  if(BK.running||BK.sw)return;
+  const idxs=doneIdx();if(!idxs.length)return;
+  const prev=BK.cur;let saved=0,note='';const bad=[];
+  bkLock(true);
+  try{
+    for(const i of idxs){
+      const name=BK.items[i].name;
+      try{
+        await _switch(i);
+        if(keepDirty()){bad.push(name+': '+tt('keep_pending'));continue;}
+        const d=await buildOutPdf();
+        if(!d){bad.push(name+': '+tt('t_pdf_err'));continue;}
+        const r=await deliverPdf(d);saved++;if(r.note)note=r.note;
+        await sleep(350);                 // piu' download di fila: il browser li accetta meglio distanziati
+      }catch(e){bad.push(name+': '+(e.message||String(e)));}
+    }
+  }finally{bkLock(false);}
+  if(prev>=0&&prev!==BK.cur)await _switch(prev);
+  if(saved)showDlOk(T[L][SETTINGS.save_dir?'bk_saved_n':'bk_dl_n'](saved),SETTINGS.save_dir||'');
+  const msg=[note,...bad].filter(Boolean).join(' · ');if(msg)toast(msg,false,9000);
+  bkUi();
+}
+
 /* ================================ input ================================ */
-$('go').onclick=run;
+$('go').onclick=goPressed;
 function clearAll(){
   $('src').value='';resetDoc();
   DATA=null;show($('prev'),false);show($('emptyPrev'),true);
@@ -1841,11 +2211,19 @@ function clearAll(){
   MAP={};try{localStorage.removeItem('pii_map');}catch(e){}$('dictInfo').textContent='';
   $('pdfOutView').innerHTML='';setView('prev');updateDrop();
 }
-$('clear').onclick=clearAll;
-$('fileX').onclick=()=>{resetDoc();$('src').value='';updateDrop();};
-$('src').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')run();});
+$('clear').onclick=()=>{
+  if(BK.running||BK.sw)return;
+  clearAll();
+  if(BK.mode==='multi'){BK.items=[];BK.cur=-1;}
+  bkUi();
+};
+$('fileX').onclick=()=>{
+  if(BK.mode==='multi'){removeActive();return;}
+  resetDoc();$('src').value='';updateDrop();
+};
+$('src').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')goPressed();});
 ['input','focus','blur'].forEach(ev=>$('src').addEventListener(ev,updateDrop));
-$('pdf').onchange=e=>{const f=e.target.files[0];if(f)onFile(f);e.target.value='';};
+$('pdf').onchange=e=>{const fs=[...e.target.files];e.target.value='';onFiles(fs);};
 
 /* drag & drop su tutta la card di input */
 (()=>{const card=$('inCard');let depth=0;
@@ -1853,7 +2231,7 @@ $('pdf').onchange=e=>{const f=e.target.files[0];if(f)onFile(f);e.target.value=''
   card.addEventListener('dragover',e=>{e.preventDefault();});
   card.addEventListener('dragleave',()=>{if(--depth<=0){depth=0;card.classList.remove('drag');}});
   card.addEventListener('drop',e=>{e.preventDefault();depth=0;card.classList.remove('drag');
-    const f=e.dataTransfer.files[0];if(f)onFile(f);});
+    onFiles(e.dataTransfer.files);});
   // un file lasciato fuori dalla card non deve far navigare la finestra verso il file
   window.addEventListener('dragover',e=>e.preventDefault());
   window.addEventListener('drop',e=>e.preventDefault());
@@ -1864,7 +2242,7 @@ document.addEventListener('paste',e=>{
   const it=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));
   if(!it)return;
   e.preventDefault();const f=it.getAsFile();
-  onFile(new File([f],'screenshot.'+(f.type.split('/')[1]||'png'),{type:f.type}));
+  onFiles([new File([f],'screenshot.'+(f.type.split('/')[1]||'png'),{type:f.type})]);
 });
 
 /* scroll sincronizzato: editor (sx) <-> anteprima e testo (dx), e i due PDF fra loro */
@@ -1875,7 +2253,9 @@ linkScroll($('pdfSrcView'),$('pdfOutView'));linkScroll($('pdfOutView'),$('pdfSrc
 /* avviso: popup a click, si chiude cliccando fuori o con Esc */
 $('infoBtn').addEventListener('click',e=>{e.stopPropagation();$('infoTip').classList.toggle('open');});
 document.addEventListener('click',e=>{if(!$('infoTip').contains(e.target)&&e.target!==$('infoBtn'))$('infoTip').classList.remove('open');});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('infoTip').classList.remove('open');closeSettings();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('infoTip').classList.remove('open');closeSettings();closeMenus();closeBulk();}});
+document.addEventListener('click',e=>{if(!e.target.closest('.ddmenu')&&!e.target.closest('#mMulti')&&!e.target.closest('#vPdf'))closeMenus();});
+bkUi();
 
 /* ================================ switch dizionario ================================ */
 function renderMapping(){
