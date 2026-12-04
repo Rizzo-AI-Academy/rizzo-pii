@@ -355,6 +355,28 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   #toast.ok::before{content:"✓";color:#6ee7a8;font-weight:800}
   #toast.bad::before{content:"!";color:#1c1828;background:#f2b45f;border-radius:50%;width:17px;height:17px;
                      display:grid;place-items:center;font-size:12px;font-weight:900;flex:none}
+  /* conferma di download: velo sfocato sul riquadro Risultato + spunta animata. Dura 1,8 s in
+     tutto (entra 0,2 s, resta, esce 0,3 s) e non blocca i clic. */
+  .dlok{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        gap:10px;padding:24px;text-align:center;pointer-events:none;opacity:0;
+        background:color-mix(in srgb,var(--surface) 55%,transparent);
+        -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+  .dlok[hidden]{display:none}
+  .dlok.run{animation:dlokBox 1.8s ease both}
+  .dlok .ring{width:72px;height:72px;border-radius:50%;background:var(--ok-soft);border:2px solid var(--ok);
+              display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+  .dlok.run .ring{animation:dlokPop .45s cubic-bezier(.2,1.4,.4,1) both}
+  .dlok svg{width:38px;height:38px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .dlok.run svg polyline{stroke-dasharray:26;stroke-dashoffset:26;animation:dlokDraw .4s .18s ease-out forwards}
+  .dlok .t{font-size:16px;font-weight:700;color:var(--ink)}
+  .dlok .s{font-size:12.5px;color:var(--muted);max-width:min(460px,90%);overflow-wrap:anywhere;
+           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  @keyframes dlokBox{0%{opacity:0}11%{opacity:1}83%{opacity:1}100%{opacity:0}}
+  @keyframes dlokPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes dlokDraw{to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){
+    .dlok.run .ring{animation:none}
+    .dlok.run svg polyline{animation:none;stroke-dasharray:none;stroke-dashoffset:0}}
 
   /* ============================ responsive ============================ */
   @media(max-width:1180px){
@@ -515,6 +537,10 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           <button class="btn ghost" id="dl"><svg class="i"><use href="#i-book"/></svg><span data-i18n="dl">Dizionario</span></button>
           <span class="hint grow" id="ulock" style="text-align:right"></span>
         </div>
+        <div class="dlok" id="dlok" role="status" aria-live="polite" hidden>
+          <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <div class="t" id="dlokT"></div><div class="s" id="dlokS"></div>
+        </div>
       </article>
     </div>
 
@@ -585,6 +611,7 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
     <div class="mtabs">
       <button id="mtTags" onclick="settingsTab('tags')"><svg class="i sm"><use href="#i-tag"/></svg><span data-i18n="mt_tags">Tag PII</span></button>
       <button id="mtOcr" onclick="settingsTab('ocr')"><svg class="i sm"><use href="#i-scan"/></svg><span>OCR</span></button>
+      <button id="mtSave" onclick="settingsTab('save')"><svg class="i sm"><use href="#i-download"/></svg><span data-i18n="mt_save">Salvataggio</span></button>
       <button id="mtServer" onclick="settingsTab('server')"><svg class="i sm"><use href="#i-server"/></svg><span data-i18n="mt_server">Server</span></button>
     </div>
     <div class="mbody">
@@ -626,6 +653,21 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           </div>
         </div>
         <div class="note" data-i18n="ocr_note">Le preferenze valgono anche per l'API (/analyze, /pdf, /ocr) e sono salvate in locale.</div>
+      </div>
+      <!-- salvataggio -->
+      <div class="mpane" id="mpSave">
+        <p class="msub" data-i18n="sv_sub">Dove salvare il PDF anonimizzato quando premi «PDF anonimizzato». Se lasci vuoto lo decide il programma (di solito la cartella Download).</p>
+        <div class="field"><label for="saveDir" data-i18n="sv_label">Cartella</label>
+          <div style="display:flex;gap:8px">
+            <input id="saveDir" type="text" spellcheck="false" style="flex:1;min-width:0">
+            <button class="btn ghost" id="saveBrowse" onclick="browseSaveDir()" data-i18n="sv_browse" hidden>Sfoglia…</button>
+          </div></div>
+        <div class="status" id="svStatus" hidden></div>
+        <div class="mft">
+          <button class="btn primary" onclick="saveSaveDir()"><svg class="i sm"><use href="#i-check"/></svg><span data-i18n="cfg_save">Salva</span></button>
+          <button class="btn ghost" onclick="saveSaveDir('')" data-i18n="sv_reset">Usa il predefinito</button>
+        </div>
+        <div class="note" data-i18n="sv_note">Un file con lo stesso nome non viene mai sovrascritto: ne viene creato uno nuovo, «nome (1).pdf». La cartella vale per questo computer.</div>
       </div>
       <!-- server -->
       <div class="mpane" id="mpServer">
@@ -685,6 +727,8 @@ const T = {
   anon_ph:"Il testo anonimizzato apparirà qui.",
   copy:"Copia per ChatGPT", dl:"Dizionario", dlpdf:"PDF anonimizzato",
   t_pdf_making:"Genero il PDF…", t_pdf_ok:"PDF anonimizzato scaricato",
+  dlok_saved:"PDF salvato", dlok_dl:"Download avviato",
+  t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Ho usato il download normale: «"+n+"».",
   t_pdf_err:"Errore nella creazione del PDF",
   t_pdf_warn:(r,s)=>"Attenzione: "+(r+s)+" valori sono rimasti in chiaro ("+r+" non redatti, "+s+" troppo corti per essere cercati). Controlla il file prima di condividerlo.",
   dict_title:"Riepilogo e dizionario", dict_hint:"resta solo qui, in locale",
@@ -720,7 +764,11 @@ const T = {
   ocr_off_warn:"Il documento contiene pagine scansionate ma l'OCR è <b>disattivato</b> nelle impostazioni: quelle pagine non verranno lette.",
   ocr_pill_ok:"OCR pronto", ocr_pill_off:"OCR assente",
   t_ocr_done:n=>"Testo riconosciuto su "+n+(n===1?" pagina":" pagine"),
-  set_title:"Impostazioni", mt_tags:"Tag PII", mt_server:"Server",
+  set_title:"Impostazioni", mt_tags:"Tag PII", mt_server:"Server", mt_save:"Salvataggio",
+  sv_sub:"Dove salvare il PDF anonimizzato quando premi «PDF anonimizzato». Se lasci vuoto lo decide il programma (di solito la cartella Download).",
+  sv_label:"Cartella", sv_browse:"Sfoglia…", sv_reset:"Usa il predefinito",
+  sv_saved:"Cartella salvata", sv_cleared:"Cartella predefinita ripristinata",
+  sv_note:"Un file con lo stesso nome non viene mai sovrascritto: ne viene creato uno nuovo, «nome (1).pdf». La cartella vale per questo computer.",
   cfg_host:"Indirizzo", cfg_port:"Porta",
   cfg_check:"Verifica porta", cfg_save:"Salva", cfg_cancel:"Annulla",
   cfg_available:"Porta disponibile ✓", cfg_in_use:"Porta occupata ✗",
@@ -778,6 +826,8 @@ const T = {
   anon_ph:"The anonymized text will appear here.",
   copy:"Copy for ChatGPT", dl:"Dictionary", dlpdf:"Anonymized PDF",
   t_pdf_making:"Building the PDF…", t_pdf_ok:"Anonymized PDF downloaded",
+  dlok_saved:"PDF saved", dlok_dl:"Download started",
+  t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Used the normal download instead: “"+n+"”.",
   t_pdf_err:"Error while creating the PDF",
   t_pdf_warn:(r,s)=>"Warning: "+(r+s)+" values were left in clear ("+r+" not redacted, "+s+" too short to be searched safely). Check the file before sharing it.",
   dict_title:"Summary and dictionary", dict_hint:"stays here only, locally",
@@ -813,7 +863,11 @@ const T = {
   ocr_off_warn:"The document has scanned pages but OCR is <b>turned off</b> in the settings: those pages won't be read.",
   ocr_pill_ok:"OCR ready", ocr_pill_off:"no OCR",
   t_ocr_done:n=>"Text recognized on "+n+(n===1?" page":" pages"),
-  set_title:"Settings", mt_tags:"PII tags", mt_server:"Server",
+  set_title:"Settings", mt_tags:"PII tags", mt_server:"Server", mt_save:"Saving",
+  sv_sub:"Where to save the anonymized PDF when you press “Anonymized PDF”. If empty, the program decides (usually the Downloads folder).",
+  sv_label:"Folder", sv_browse:"Browse…", sv_reset:"Use the default",
+  sv_saved:"Folder saved", sv_cleared:"Default folder restored",
+  sv_note:"A file with the same name is never overwritten: a new one is created, “name (1).pdf”. The folder applies to this computer.",
   cfg_host:"Host", cfg_port:"Port",
   cfg_check:"Check port", cfg_save:"Save", cfg_cancel:"Cancel",
   cfg_available:"Port available ✓", cfg_in_use:"Port in use ✗",
@@ -1302,19 +1356,48 @@ $('dl').onclick=()=>{if(!DATA||!Object.keys(MAP).length){toast(tt('t_nothing_dl'
 /* PDF anonimizzato: redazione vera del PDF caricato (sui pixel per le pagine
    scansionate), oppure PDF ricostruito dal testo. Se lo si e' gia' guardato nella
    vista "PDF censurato" il file esiste gia' sul server: si scarica quello. */
+/* Conferma di download: velo sfocato + spunta sul riquadro Risultato, 1,8 s (vedi .dlok). */
+let _dlokT;
+function showDlOk(title,sub){
+  const o=$('dlok');$('dlokT').textContent=title;$('dlokS').textContent=sub||'';
+  clearTimeout(_dlokT);o.hidden=false;o.classList.remove('run');void o.offsetWidth;o.classList.add('run');
+  _dlokT=setTimeout(()=>{o.hidden=true;o.classList.remove('run');},1800);
+}
+/* Consegna il PDF: nella cartella scelta nelle Impostazioni (lo fa il server) oppure col
+   download normale. Ritorna {title,sub,note}: la conferma da mostrare e, solo se il
+   salvataggio sul disco e' fallito, la spiegazione. In quel caso non si perde il file: si
+   ricade sul download normale. */
+function anchorDownload(d,name){
+  const a=document.createElement('a');
+  a.href='/doc/'+d.doc_id+'/file.pdf';a.download=name;a.click();
+}
+async function deliverPdf(d){
+  const name=d.filename||'documento_anonimizzato.pdf';
+  if(SETTINGS.save_dir){
+    let why='';
+    try{
+      const r=await fetch('/doc/'+d.doc_id+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok)return {title:tt('dlok_saved'),sub:j.path,note:''};
+      why=j.error||'';
+    }catch(e){/* server irraggiungibile: si prova il download normale */}
+    anchorDownload(d,name);return {title:tt('dlok_dl'),sub:name,note:T[L].t_pdf_fallback(why,name)};
+  }
+  anchorDownload(d,name);return {title:tt('dlok_dl'),sub:name,note:''};
+}
 $('dlpdf').onclick=async()=>{
   const btn=$('dlpdf');btn.disabled=true;const old=btn.innerHTML;
   btn.innerHTML='<span class="spin"></span> '+tt('t_pdf_making');
   try{
     const d=await buildOutPdf();
     if(!d)return;
-    const a=document.createElement('a');
-    a.href='/doc/'+d.doc_id+'/file.pdf';
-    a.download=d.filename||'documento_anonimizzato.pdf';a.click();
+    const r=await deliverPdf(d);showDlOk(r.title,r.sub);
     // residui = valori ancora leggibili nell'output; saltati = troppo corti per essere
-    // cercati senza devastare il documento. Entrambi restano IN CHIARO.
-    if(d.residual+d.skipped>0)toast(T[L].t_pdf_warn(d.residual,d.skipped),false,9000);
-    else toast(tt('t_pdf_ok'));
+    // cercati senza devastare il documento. Entrambi restano IN CHIARO. Un solo avviso:
+    // spiega l'eventuale ricaduta sul download normale (un secondo avviso coprirebbe il primo).
+    // Senza avvisi basta la conferma animata sul riquadro.
+    if(d.residual+d.skipped>0)toast((r.note?r.note+' ':'')+T[L].t_pdf_warn(d.residual,d.skipped),false,13000);
+    else if(r.note)toast(r.note,false,9000);
   }finally{btn.disabled=false;btn.innerHTML=old;}
 };
 
@@ -1472,7 +1555,7 @@ function renderOcrPill(){
 async function openSettings(tab){
   await loadSettings();
   settingsTab(tab||'tags');
-  renderTags();renderOcrSettings();
+  renderTags();renderOcrSettings();renderSaveSettings();
   $('tgStatus').hidden=true;
   $('tgNote').innerHTML=(SETTINGS.env_override?'<b>'+tt('tg_env')+'</b><br>':'')+T[L].tg_note(escapeHtml(SETTINGS.config_path||''));
   try{const c=await (await fetch('/config')).json();$('cfgHost').value=c.host||'127.0.0.1';$('cfgPort').value=c.port||5005;}catch(e){}
@@ -1485,7 +1568,7 @@ function closeSettings(){
 }
 $('setOverlay').addEventListener('click',e=>{if(e.target===$('setOverlay'))closeSettings();});
 function settingsTab(t){
-  for(const [k,id,p] of [['tags','mtTags','mpTags'],['ocr','mtOcr','mpOcr'],['server','mtServer','mpServer']]){
+  for(const [k,id,p] of [['tags','mtTags','mpTags'],['ocr','mtOcr','mpOcr'],['save','mtSave','mpSave'],['server','mtServer','mpServer']]){
     $(id).classList.toggle('on',k===t);$(p).classList.toggle('on',k===t);}
 }
 /* -- tag -- */
@@ -1544,6 +1627,28 @@ async function saveOcr(obj){
   }
 }
 function toggleSeals(){saveOcr({ocr_redact_seals:!(SETTINGS.ocr_redact_seals!==false)});OUT_DOC=null;}
+/* -- salvataggio -- */
+function renderSaveSettings(){
+  const i=$('saveDir');i.value=SETTINGS.save_dir||'';i.placeholder=SETTINGS.default_save_dir||'';
+  show($('saveBrowse'),!!SETTINGS.can_browse);$('svStatus').hidden=true;
+}
+function svStatus(ok,msg){const st=$('svStatus');st.hidden=false;st.className='status '+(ok?'ok':'fail');st.textContent=msg;}
+async function saveSaveDir(val){
+  const v=(val===undefined?$('saveDir').value:val).trim();
+  try{await saveSettings({save_dir:v});}
+  catch(e){svStatus(false,e.message||tt('tg_err'));return;}
+  renderSaveSettings();svStatus(true,v?tt('sv_saved')+': '+SETTINGS.save_dir:tt('sv_cleared'));
+}
+async function browseSaveDir(){
+  const b=$('saveBrowse');b.disabled=true;
+  try{
+    const r=await fetch('/pick-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();
+    if(!r.ok){svStatus(false,d.error||tt('tg_err'));return;}
+    if(d.path){$('saveDir').value=d.path;await saveSaveDir(d.path);}   // "" = ha annullato
+  }catch(e){svStatus(false,tt('tg_err'));}
+  finally{b.disabled=false;}
+}
 /* -- server -- */
 async function checkPort(){
   const h=$('cfgHost').value.trim(),p=parseInt($('cfgPort').value);
