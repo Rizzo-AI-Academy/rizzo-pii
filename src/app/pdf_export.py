@@ -285,7 +285,46 @@ def area_selection(text, boxes, rect, min_frac=0.4):
     return sels[0] if sels else None
 
 
-def resolve_area(pdf_bytes, pno, rect, ocr_page=None):
+MAX_ALL_OCCURRENCES = 300  # tetto alle occorrenze elencate per "copri tutte"
+
+
+def _union_view(rects, back):
+    union = fitz.Rect(rects[0])
+    for q in rects[1:]:
+        union |= q
+    if back:
+        union = (union * back).normalize()
+    return [round(c, 1) for c in (union.x0, union.y0, union.x1, union.y1)]
+
+
+def _find_all(doc, value, ocr_pages):
+    """Tutte le occorrenze di `value` in tutte le pagine, come le conta app.analyze per i
+    valori a mano (loose_pattern sul testo di pagina): [{"p", "k", "r"}], r = rettangolo
+    come visto. Una pagina letta dall'OCR usa il testo OCR, le altre il layer di testo."""
+    pat = loose_pattern(value)
+    out = []
+    if pat is None:
+        return out
+    for pno in range(len(doc)):
+        ocr = (ocr_pages or {}).get(pno)
+        if ocr is not None:
+            text, boxes = _ocr_char_index(ocr)
+            back = None
+        else:
+            page = doc[pno]
+            text, boxes = _page_char_index(page)
+            back = page.rotation_matrix if page.rotation else None
+        for k, m in enumerate(pat.finditer(text)):
+            rects = _match_rects(boxes, m)
+            if not rects:
+                continue
+            out.append({"p": pno, "k": k, "r": _union_view(rects, back)})
+            if len(out) >= MAX_ALL_OCCURRENCES:
+                return out
+    return out
+
+
+def resolve_area(pdf_bytes, pno, rect, ocr_page=None, ocr_pages=None):
     """Cosa c'e' sotto un rettangolo disegnato dall'utente sulla pagina `pno`.
     `rect` e' in punti della pagina COME VISTA (quella dell'anteprima). Ritorna
     {"empty": bool, "v": testo, "k": numero d'ordine, "r": [x0, y0, x1, y1] come vista}.
@@ -324,9 +363,17 @@ def resolve_area(pdf_bytes, pno, rect, ocr_page=None):
                 union = (union * back).normalize()
             parts.append({"v": value, "k": k,
                           "r": [round(c, 1) for c in (union.x0, union.y0, union.x1, union.y1)]})
+        # "all": tutte le occorrenze del valore nel documento (per "copri tutte"); solo se
+        # il valore e' uno solo e abbastanza lungo da non coprire mezzo documento
+        occ = []
+        if len(parts) == 1 and not _too_noisy(parts[0]["v"]):
+            pages = dict(ocr_pages or {})
+            if ocr_page is not None:
+                pages[pno] = ocr_page
+            occ = _find_all(doc, parts[0]["v"], pages)
         # primo pezzo anche al livello alto: chi legge solo {v, k, r} continua a funzionare
         return {"empty": False, "v": parts[0]["v"], "k": parts[0]["k"], "r": parts[0]["r"],
-                "parts": parts}
+                "parts": parts, "all": occ}
 
 
 def _occurrence_rects(text, boxes, value, k):

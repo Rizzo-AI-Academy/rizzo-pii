@@ -1138,8 +1138,8 @@ def pdf_area_route():
             raise _ReqError("Parametri non validi: attesi p (pagina) e r ([x0,y0,x1,y1]).")
         _text, res = _extract(src, *_ocr_options(src))      # OCR gia' in cache dopo /ocr
         try:
-            out = pdf_export.resolve_area(src.pdf, pno, rect,
-                                          ((res or {}).get("pages") or {}).get(pno))
+            pages = (res or {}).get("pages") or {}
+            out = pdf_export.resolve_area(src.pdf, pno, rect, pages.get(pno), pages)
         except pdf_export.PdfError as e:
             raise _ReqError(str(e))
     except _ReqError as e:

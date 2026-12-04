@@ -758,6 +758,7 @@ const T = {
   keep_dirty:n=>n+(n===1?" modifica non applicata":" modifiche non applicate"),
   keep_apply:"Applica", keep_undo:"Annulla", keep_back:"Indietro", keep_fwd:"Avanti",
   warn_hint:"Sono evidenziati in giallo nel PDF censurato: clic (o trascina) per coprirli.",
+  area_all:n=>"Copri tutte le occorrenze ("+n+")",
   area_ask_n:n=>"Coprire "+n+" pezzi di testo: ",
   area_ask1:"Coprire «", area_ask2:"»?", area_empty:"Nessun testo riconosciuto qui. Copro comunque quest'area?",
   area_cover:"Copri", area_cancel:"Annulla", area_busy:"Leggo l'area…",
@@ -868,6 +869,7 @@ const T = {
   keep_dirty:n=>n+(n===1?" change not applied":" changes not applied"),
   keep_apply:"Apply", keep_undo:"Discard", keep_back:"Back", keep_fwd:"Forward",
   warn_hint:"They are highlighted in yellow in the redacted PDF: click (or drag) to cover them.",
+  area_all:n=>"Cover all occurrences ("+n+")",
   area_ask_n:n=>"Cover "+n+" pieces of text: ",
   area_ask1:"Cover \"", area_ask2:"\"?", area_empty:"No text recognized here. Cover this area anyway?",
   area_cover:"Cover", area_cancel:"Cancel", area_busy:"Reading the area…",
@@ -1283,7 +1285,15 @@ async function proposeArea(pg,rect,r0){
   const clean=()=>{prev.remove();chip.remove();extra.forEach(e=>e.remove());};
   ok.onclick=()=>{clean();addManual(d.empty?[{p,v:'',k:d.k,r:d.r}]:parts.map(q=>({p,v:q.v,k:q.k,r:q.r})));};
   no.onclick=clean;
-  chip.append(msg,ok,no);
+  chip.append(msg,ok);
+  // stesso valore in altri punti del documento: un clic li copre tutti (un'area per occorrenza)
+  const occ=(!d.empty&&!multi&&d.all)||[];
+  if(occ.length>1){
+    const allb=document.createElement('button');allb.className='btn';allb.textContent=T[L].area_all(occ.length);
+    allb.onclick=()=>{clean();addManual(occ.map(o=>({p:o.p,v:d.v,k:o.k,r:o.r})));};
+    chip.append(allb);
+  }
+  chip.append(no);
 }
 
 /* lista "pagina per pagina": stessa selezione delle caselle, per chi preferisce spuntare */

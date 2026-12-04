@@ -145,6 +145,53 @@ class AreeManuali(unittest.TestCase):
         res = pdf_export.resolve_area(pdf, 0, [r.x0 - 1, r.y0, (r.x0 + r.x1) / 2, r.y1])
         self.assertEqual(res["v"], "Rossi")
 
+    def _area_di(self, pdf, pno, cosa, n=0):
+        with fitz.open(stream=pdf, filetype="pdf") as d:
+            r = d[pno].search_for(cosa)[n]
+        return pdf_export.resolve_area(pdf, pno, [r.x0 - 1, r.y0, r.x1 + 1, r.y1])
+
+    def test_all_elenca_le_occorrenze_su_piu_righe_e_pagine(self):
+        pdf = _pdf(["Anna e Luca e Anna", "niente qui", "Anna di nuovo"])
+        res = self._area_di(pdf, 2, "Anna")
+        self.assertEqual((res["v"], res["k"]), ("Anna", 0))      # campi di sempre intatti
+        self.assertEqual([(o["p"], o["k"]) for o in res["all"]], [(0, 0), (0, 1), (2, 0)])
+        for o in res["all"]:
+            self.assertEqual(len(o["r"]), 4)
+
+    def test_all_con_una_sola_occorrenza(self):
+        res = self._area_di(_pdf(["Il signor Verdi abita qui", "altra pagina"]), 0, "Verdi")
+        self.assertEqual(len(res["all"]), 1)
+
+    def test_all_vuoto_se_il_valore_e_troppo_corto(self):
+        res = self._area_di(_pdf(["Il codice 7 e 7 ancora 7"]), 0, "7", 1)
+        self.assertEqual(res["v"], "7")
+        self.assertEqual(res["all"], [])
+
+    def test_all_rispetta_i_confini_di_parola(self):
+        res = self._area_di(_pdf(["Rossi e Rossini e Rossi"]), 0, "Rossi")
+        self.assertEqual([o["k"] for o in res["all"]], [0, 1])   # Rossini non conta
+
+    def test_all_con_gli_item_copre_ogni_occorrenza(self):
+        """Gli item {p,v,k} costruiti da `all` fanno coprire davvero tutte le occorrenze."""
+        pdf = _pdf(["Anna e Luca e Anna", "Anna di nuovo"])
+        res = self._area_di(pdf, 0, "Anna")
+        covers = [{"id": "m%d" % i, "p": o["p"], "v": "Anna", "k": o["k"], "label": "[MANUAL_1]"}
+                  for i, o in enumerate(res["all"])]
+        out, rep = pdf_export.redact_pdf(pdf, {}, covers=covers)
+        for t in _testi(out):
+            self.assertNotIn("Anna", t)
+            self.assertIn("MANUAL", t)
+
+    def test_all_pagina_ruotata_rettangoli_come_vista(self):
+        pdf = _pdf(["Anna e Anna"], rotazione=90)
+        with fitz.open(stream=pdf, filetype="pdf") as d:
+            vista = d[0].search_for("Anna")[0] * d[0].rotation_matrix
+        vista.normalize()
+        res = pdf_export.resolve_area(pdf, 0, [vista.x0 - 1, vista.y0 - 1, vista.x1 + 1, vista.y1 + 1])
+        self.assertEqual(len(res["all"]), 2)
+        a = fitz.Rect(res["all"][0]["r"])
+        self.assertTrue(abs(a.x0 - vista.x0) < 3 and abs(a.y0 - vista.y0) < 3)
+
     def _tabella(self):
         """Tre righe: etichetta a sinistra, un numero a destra (come una tabella)."""
         doc = fitz.open()

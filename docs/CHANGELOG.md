@@ -5,6 +5,23 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-04 — «Copri tutte le occorrenze» nell'area a mano (`pdf_export.py`, `app.py`, `ui/index.html`)
+
+Contributo di [@Emanuele9](https://github.com/Emanuele9). Caso d'uso: il modello non riconosce un
+valore (un cognome) in un punto; selezionandolo con un'area, un clic lo copre in **tutto** il
+documento invece che solo lì.
+
+- **Server.** `POST /pdf/area` ritorna in più `all`: `[{p, k, r}]`, una voce per ogni occorrenza del
+  valore in tutte le pagine (stesso `loose_pattern` e stesso numero d'ordine `k` di `analyze`; pagine
+  OCR col testo OCR; `r` come vista, anche su pagine ruotate). `all` è vuoto se il valore è troppo
+  corto (`_too_noisy`) o se l'area dà più pezzi; tetto 300 occorrenze. `v`, `k`, `r`, `parts` invariati.
+- **UI.** Nel riquadro di conferma, se le occorrenze sono più di una, secondo pulsante «Copri tutte
+  le occorrenze (N)»: aggiunge un'area per occorrenza con un solo passo di Indietro/Avanti.
+- **Test.** 6 nuovi in `tests/test_aree_manuali.py` (più righe e pagine, una sola occorrenza, valore
+  troppo corto, confini di parola, copertura reale, pagina ruotata).
+
+---
+
 ## 2026-12-04 — Aree a mano precise sulle tabelle; Indietro/Avanti come icone (`pdf_export.py`, `ui/index.html`)
 
 Contributo di [@Emanuele9](https://github.com/Emanuele9). Si appoggia alle aree a mano (voce qui sotto).
