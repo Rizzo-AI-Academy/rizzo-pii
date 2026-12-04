@@ -16,8 +16,9 @@ copriva il messaggio «scaricato». Chi non lo trova pensa che il download non f
 - Con la cartella impostata `POST /doc/<id>/save` scrive il file lì (percorso solo da
   `prefs.json`, solo `application/json`, mai sovrascrive: `nome (1).pdf`, richiesta ripetuta =
   stesso file). Se fallisce l'UI ricade sul download normale e lo dice.
-- Conferma a ogni clic su «PDF anonimizzato»: un solo avviso che dice dove è finito il file
-  (o che il download è partito) e, se serve, i valori rimasti in chiaro.
+- Conferma a ogni clic su «PDF anonimizzato»: velo sfocato con spunta animata sul riquadro
+  Risultato (1,8 s, non blocca i clic) con «PDF salvato» + percorso o «Download avviato» + nome
+  file. Il toast resta solo per i valori rimasti in chiaro e per la ricaduta sul download normale.
 - Nuovo `folder_picker.py` (finestra di scelta cartella, senza dipendenze nuove). Test in
   `tests/test_cartella_salvataggio.py`.
 

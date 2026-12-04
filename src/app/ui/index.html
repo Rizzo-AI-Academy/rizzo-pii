@@ -355,6 +355,28 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
   #toast.ok::before{content:"✓";color:#6ee7a8;font-weight:800}
   #toast.bad::before{content:"!";color:#1c1828;background:#f2b45f;border-radius:50%;width:17px;height:17px;
                      display:grid;place-items:center;font-size:12px;font-weight:900;flex:none}
+  /* conferma di download: velo sfocato sul riquadro Risultato + spunta animata. Dura 1,8 s in
+     tutto (entra 0,2 s, resta, esce 0,3 s) e non blocca i clic. */
+  .dlok{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        gap:10px;padding:24px;text-align:center;pointer-events:none;opacity:0;
+        background:color-mix(in srgb,var(--surface) 55%,transparent);
+        -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+  .dlok[hidden]{display:none}
+  .dlok.run{animation:dlokBox 1.8s ease both}
+  .dlok .ring{width:72px;height:72px;border-radius:50%;background:var(--ok-soft);border:2px solid var(--ok);
+              display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+  .dlok.run .ring{animation:dlokPop .45s cubic-bezier(.2,1.4,.4,1) both}
+  .dlok svg{width:38px;height:38px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .dlok.run svg polyline{stroke-dasharray:26;stroke-dashoffset:26;animation:dlokDraw .4s .18s ease-out forwards}
+  .dlok .t{font-size:16px;font-weight:700;color:var(--ink)}
+  .dlok .s{font-size:12.5px;color:var(--muted);max-width:min(460px,90%);overflow-wrap:anywhere;
+           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  @keyframes dlokBox{0%{opacity:0}11%{opacity:1}83%{opacity:1}100%{opacity:0}}
+  @keyframes dlokPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes dlokDraw{to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){
+    .dlok.run .ring{animation:none}
+    .dlok.run svg polyline{animation:none;stroke-dasharray:none;stroke-dashoffset:0}}
 
   /* ============================ responsive ============================ */
   @media(max-width:1180px){
@@ -514,6 +536,10 @@ try{const t=localStorage.getItem('pii_theme');if(t==='dark'||t==='light')documen
           <button class="btn ghost" id="dlpdf"><svg class="i"><use href="#i-download"/></svg><span data-i18n="dlpdf">PDF anonimizzato</span></button>
           <button class="btn ghost" id="dl"><svg class="i"><use href="#i-book"/></svg><span data-i18n="dl">Dizionario</span></button>
           <span class="hint grow" id="ulock" style="text-align:right"></span>
+        </div>
+        <div class="dlok" id="dlok" role="status" aria-live="polite" hidden>
+          <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <div class="t" id="dlokT"></div><div class="s" id="dlokS"></div>
         </div>
       </article>
     </div>
@@ -701,8 +727,7 @@ const T = {
   anon_ph:"Il testo anonimizzato apparirà qui.",
   copy:"Copia per ChatGPT", dl:"Dizionario", dlpdf:"PDF anonimizzato",
   t_pdf_making:"Genero il PDF…", t_pdf_ok:"PDF anonimizzato scaricato",
-  t_pdf_saved:p=>"PDF salvato in "+p+".",
-  t_pdf_dl:n=>"Download avviato: «"+n+"». Di solito lo trovi nella cartella Download; puoi scegliere un'altra cartella da Impostazioni → Salvataggio.",
+  dlok_saved:"PDF salvato", dlok_dl:"Download avviato",
   t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Ho usato il download normale: «"+n+"».",
   t_pdf_err:"Errore nella creazione del PDF",
   t_pdf_warn:(r,s)=>"Attenzione: "+(r+s)+" valori sono rimasti in chiaro ("+r+" non redatti, "+s+" troppo corti per essere cercati). Controlla il file prima di condividerlo.",
@@ -801,8 +826,7 @@ const T = {
   anon_ph:"The anonymized text will appear here.",
   copy:"Copy for ChatGPT", dl:"Dictionary", dlpdf:"Anonymized PDF",
   t_pdf_making:"Building the PDF…", t_pdf_ok:"Anonymized PDF downloaded",
-  t_pdf_saved:p=>"PDF saved to "+p+".",
-  t_pdf_dl:n=>"Download started: “"+n+"”. You usually find it in the Downloads folder; you can pick another folder in Settings → Saving.",
+  dlok_saved:"PDF saved", dlok_dl:"Download started",
   t_pdf_fallback:(why,n)=>(why?why+" ":"")+"Used the normal download instead: “"+n+"”.",
   t_pdf_err:"Error while creating the PDF",
   t_pdf_warn:(r,s)=>"Warning: "+(r+s)+" values were left in clear ("+r+" not redacted, "+s+" too short to be searched safely). Check the file before sharing it.",
@@ -1332,9 +1356,17 @@ $('dl').onclick=()=>{if(!DATA||!Object.keys(MAP).length){toast(tt('t_nothing_dl'
 /* PDF anonimizzato: redazione vera del PDF caricato (sui pixel per le pagine
    scansionate), oppure PDF ricostruito dal testo. Se lo si e' gia' guardato nella
    vista "PDF censurato" il file esiste gia' sul server: si scarica quello. */
+/* Conferma di download: velo sfocato + spunta sul riquadro Risultato, 1,8 s (vedi .dlok). */
+let _dlokT;
+function showDlOk(title,sub){
+  const o=$('dlok');$('dlokT').textContent=title;$('dlokS').textContent=sub||'';
+  clearTimeout(_dlokT);o.hidden=false;o.classList.remove('run');void o.offsetWidth;o.classList.add('run');
+  _dlokT=setTimeout(()=>{o.hidden=true;o.classList.remove('run');},1800);
+}
 /* Consegna il PDF: nella cartella scelta nelle Impostazioni (lo fa il server) oppure col
-   download normale. Ritorna il testo di conferma da mostrare. Se il salvataggio sul disco
-   fallisce non si perde il file: si ricade sul download normale e lo si dice. */
+   download normale. Ritorna {title,sub,note}: la conferma da mostrare e, solo se il
+   salvataggio sul disco e' fallito, la spiegazione. In quel caso non si perde il file: si
+   ricade sul download normale. */
 function anchorDownload(d,name){
   const a=document.createElement('a');
   a.href='/doc/'+d.doc_id+'/file.pdf';a.download=name;a.click();
@@ -1346,12 +1378,12 @@ async function deliverPdf(d){
     try{
       const r=await fetch('/doc/'+d.doc_id+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       const j=await r.json().catch(()=>({}));
-      if(r.ok)return T[L].t_pdf_saved(j.path);
+      if(r.ok)return {title:tt('dlok_saved'),sub:j.path,note:''};
       why=j.error||'';
     }catch(e){/* server irraggiungibile: si prova il download normale */}
-    anchorDownload(d,name);return T[L].t_pdf_fallback(why,name);
+    anchorDownload(d,name);return {title:tt('dlok_dl'),sub:name,note:T[L].t_pdf_fallback(why,name)};
   }
-  anchorDownload(d,name);return T[L].t_pdf_dl(name);
+  anchorDownload(d,name);return {title:tt('dlok_dl'),sub:name,note:''};
 }
 $('dlpdf').onclick=async()=>{
   const btn=$('dlpdf');btn.disabled=true;const old=btn.innerHTML;
@@ -1359,12 +1391,13 @@ $('dlpdf').onclick=async()=>{
   try{
     const d=await buildOutPdf();
     if(!d)return;
-    const where=await deliverPdf(d);
+    const r=await deliverPdf(d);showDlOk(r.title,r.sub);
     // residui = valori ancora leggibili nell'output; saltati = troppo corti per essere
     // cercati senza devastare il documento. Entrambi restano IN CHIARO. Un solo avviso:
-    // dice anche dove e' finito il file (un secondo avviso coprirebbe il primo).
-    if(d.residual+d.skipped>0)toast(where+' '+T[L].t_pdf_warn(d.residual,d.skipped),false,13000);
-    else toast(where,true,7000);
+    // spiega l'eventuale ricaduta sul download normale (un secondo avviso coprirebbe il primo).
+    // Senza avvisi basta la conferma animata sul riquadro.
+    if(d.residual+d.skipped>0)toast((r.note?r.note+' ':'')+T[L].t_pdf_warn(d.residual,d.skipped),false,13000);
+    else if(r.note)toast(r.note,false,9000);
   }finally{btn.disabled=false;btn.innerHTML=old;}
 };
 
