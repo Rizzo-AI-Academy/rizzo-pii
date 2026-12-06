@@ -405,17 +405,68 @@ def _pad(rect, page_rect):
     return r & page_rect
 
 
-def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals):
+def _rect_box(r):
+    return [round(float(r.x0), 2), round(float(r.y0), 2),
+            round(float(r.x1), 2), round(float(r.y1), 2)]
+
+
+def _page_words(page, taken):
+    """Parole non redatte della pagina nativa, in punti PDF, per la selezione
+    interattiva nella vista PDF censurato."""
+    out = []
+    try:
+        words = page.get_text("words") or ()
+    except Exception:
+        return out
+    for w in words:
+        r = fitz.Rect(w[0], w[1], w[2], w[3])
+        txt = (w[4] or "").strip()
+        if not txt or r.is_empty or _covered(r, taken, thr=0.5):
+            continue
+        out.append({"box": _rect_box(r), "t": txt})
+    return out
+
+
+def _ocr_words(ocr_page, taken):
+    """Parole non redatte di una pagina scansionata (dalle righe/box OCR)."""
+    out = []
+    for ln in ocr_page.get("lines") or ():
+        text = ln.get("text") or ""
+        if not text:
+            continue
+        cb = ln.get("chars")
+        has_chars = bool(cb and len(cb) == len(text))
+        lbox = fitz.Rect(ln["box"])
+        for m in re.finditer(r"\S+", text):
+            if has_chars:
+                r = None
+                for b in cb[m.start():m.end()]:
+                    br = fitz.Rect(b)
+                    if not br.is_empty:
+                        r = br if r is None else (r | br)
+                if r is None:
+                    r = fitz.Rect(lbox)
+            else:
+                r = fitz.Rect(lbox)
+            if r.is_empty or _covered(r, taken, thr=0.5):
+                continue
+            out.append({"box": _rect_box(r), "t": m.group(0)})
+    return out
+
+
+def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals,
+                         no_label_phs=None):
     """Redazione sui pixel di una pagina letta con l'OCR. Ritorna
-    ({placeholder: occorrenze}, n_timbri)."""
+    ({placeholder: occorrenze}, n_timbri, overlay_pagina)."""
     import numpy as np
 
+    no_label_phs = no_label_phs or set()
     page.remove_rotation()      # coordinate OCR = pagina com'e' vista (ocr.py)
     prect = page.rect
     text, boxes = _ocr_char_index(ocr_page)
-    hits, taken, labels = {}, [], []
+    hits, taken, labels, redactions_out = {}, [], [], []
     if text.strip():
-        for ph, _val, pat in usable:
+        for ph, val, pat in usable:
             for m in pat.finditer(text):
                 placed = False
                 for r in _match_rects(boxes, m):
@@ -424,6 +475,10 @@ def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals)
                         continue
                     taken.append(r)
                     labels.append((r, ph))
+                    redactions_out.append({
+                        "box": _rect_box(r), "ph": ph, "value": val,
+                        "no_label": ph in no_label_phs,
+                    })
                     placed = True
                 if placed:
                     hits[ph] = hits.get(ph, 0) + 1
@@ -434,7 +489,12 @@ def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals)
             if not r.is_empty:
                 taken.append(r)
                 labels.append((r, SEAL_LABEL))
+                redactions_out.append({
+                    "box": _rect_box(r), "ph": SEAL_LABEL, "seal": True,
+                })
                 n_seals += 1
+
+    words_out = _ocr_words(ocr_page, taken)
 
     dpi = int(ocr_page.get("dpi") or 200)
     pix = page.get_pixmap(dpi=dpi, alpha=False, colorspace=fitz.csRGB)
@@ -462,6 +522,8 @@ def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals)
 
     # placeholder in bianco sopra le caselle (testo vero: si legge e si copia)
     for r, ph in labels:
+        if ph in no_label_phs:
+            continue
         fs = _fit_fontsize(ph, r)
         if not fs:
             continue
@@ -469,11 +531,12 @@ def _redact_scanned_page(page, ocr_page, usable, fill, text_color, redact_seals)
         x = r.x0 + (r.width - w) / 2
         y = r.y0 + r.height / 2 + fs * 0.35
         page.insert_text((x, y), ph, fontname="helv", fontsize=fs, color=text_color)
-    return hits, n_seals
+    return hits, n_seals, {"redactions": redactions_out, "words": words_out}
 
 
 def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
-               ocr_pages=None, redact_seals=True):
+               ocr_pages=None, redact_seals=True, no_label_phs=None,
+               manual_phs=None, allow_empty=False):
     """PDF originale -> PDF con redazione vera + placeholder al posto delle PII.
 
     mapping: {"[FULLNAME_1]": "Mario Rossi", ...} (il dizionario di analyze()).
@@ -481,6 +544,9 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         l'OCR (scansioni). Su quelle la redazione avviene sui PIXEL e la pagina
         esce come immagine coperta + placeholder (vedi _redact_scanned_page).
     redact_seals: sulle pagine OCR copre anche i timbri trovati dal layout.
+    no_label_phs: placeholder da coprire con il solo banner pieno, senza testo sopra.
+    manual_phs: placeholder scelti a mano dall'utente (saltano il filtro _too_noisy).
+    allow_empty: se True, accetta un mapping vuoto (es. l'utente ha rimosso tutti i banner).
     Ritorna (bytes, report) con report = {
         "occurrences":    occorrenze redatte nel testo di pagina,
         "by_placeholder": {placeholder: n_occorrenze},
@@ -494,14 +560,17 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         "embedded":       allegati rimossi,
         "ocr_pages":      pagine redatte sui pixel (scansioni),
         "seals":          timbri coperti sulle pagine OCR,
+        "overlays":       [{"redactions": [...], "words": [...]}, ...] per pagina,
     }
     """
     ocr_pages = ocr_pages or {}
-    if not isinstance(mapping, dict) or not mapping:
+    no_label_phs = set(no_label_phs or ())
+    manual_phs = set(manual_phs or ())
+    if not isinstance(mapping, dict) or (not mapping and not allow_empty):
         raise PdfError("Dizionario vuoto: anonimizza prima il documento.")
     items = [(ph, v) for ph, v in mapping.items()
              if isinstance(ph, str) and isinstance(v, str) and v.strip()]
-    if not items:
+    if not items and not allow_empty:
         raise PdfError("Dizionario non valido.")
 
     try:
@@ -518,7 +587,7 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
 
     skipped, usable = [], []
     for ph, val in items:
-        if _too_noisy(val):
+        if ph not in manual_phs and _too_noisy(val):
             skipped.append(ph)
             continue
         pat = _value_pattern(val)
@@ -530,39 +599,48 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
     by_ph = {ph: 0 for ph, _, _ in usable}
     patterns = [(pat, ph) for ph, _, pat in usable]   # per annot/widget/TOC
     total = n_annots = n_widgets = n_seals = 0
-    raster_pages = []
+    raster_pages, overlays = [], []
 
     for pno, page in enumerate(doc):
         if pno in ocr_pages:
-            hits, seals = _redact_scanned_page(page, ocr_pages[pno], usable,
-                                               fill, text_color, redact_seals)
+            hits, seals, ov = _redact_scanned_page(
+                page, ocr_pages[pno], usable, fill, text_color, redact_seals,
+                no_label_phs=no_label_phs)
             for ph, n in hits.items():
                 by_ph[ph] += n
                 total += n
             n_seals += seals
             raster_pages.append(pno)
+            overlays.append(ov)
             n_annots += _scrub_annots(page, patterns)
             n_widgets += _scrub_widgets(page, patterns)
             continue
         text, boxes = _page_char_index(page)
-        taken = []
+        taken, redactions_out = [], []
         if text.strip():
             for ph, val, pat in usable:
+                hide_txt = ph in no_label_phs
                 for m in pat.finditer(text):
                     rects = _match_rects(boxes, m)
                     placed_any, labeled = False, False
                     for r in rects:
                         if _covered(r, taken):
                             continue
-                        fs = 0 if labeled else _fit_fontsize(ph, r)
+                        fs = 0 if (labeled or hide_txt) else _fit_fontsize(ph, r)
                         _add_redact_annot(page, r, ph if fs else None,
                                           fs or 6, fill, text_color)
                         taken.append(fitz.Rect(r))
+                        redactions_out.append({
+                            "box": _rect_box(r), "ph": ph, "value": val,
+                            "no_label": hide_txt,
+                        })
                         placed_any = True
                         labeled = labeled or bool(fs)
                     if placed_any:
                         by_ph[ph] += 1
                         total += 1
+        words_out = _page_words(page, taken)
+        overlays.append({"redactions": redactions_out, "words": words_out})
         if taken:
             page.apply_redactions()   # rimozione VERA dal content stream
         # dopo le redazioni: annotazioni e campi modulo non sono content stream
@@ -588,6 +666,7 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         "embedded": n_emb,
         "ocr_pages": raster_pages,
         "seals": n_seals,
+        "overlays": overlays,
     }
 
 
@@ -602,9 +681,14 @@ def _add_redact_annot(page, rect, text, fontsize, fill, text_color):
         return page.add_redact_annot(rect, **kw)
 
 
-def text_to_pdf(text, margin=56.0, fontsize=10.5, leading=15.5):
+def text_to_pdf(text, margin=56.0, fontsize=10.5, leading=15.5,
+                return_overlays=False, ph_meta=None):
     """Testo (gia' anonimizzato) -> PDF A4 solo testo, impaginato da zero.
-    Nessun contenuto del documento originale finisce nell'output."""
+    Nessun contenuto del documento originale finisce nell'output.
+
+    Con `return_overlays=True` e `ph_meta` ({ph: {"value", "no_label"}}), i
+    placeholder presenti nel testo vengono disegnati come banner viola (con o
+    senza etichetta) e ritorna `(bytes, overlays)` per la vista interattiva."""
     text = unicodedata.normalize("NFKC", text or "").translate(_TRANSLATE)
     # helv copre Latin-1: sostituzione esplicita dei caratteri fuori codifica
     text = text.encode("latin-1", "replace").decode("latin-1")
@@ -666,20 +750,70 @@ def text_to_pdf(text, margin=56.0, fontsize=10.5, leading=15.5):
             out.extend(hard_split(ln))
         return out
 
+    meta_map = ph_meta if isinstance(ph_meta, dict) else {}
+    ph_rx = None
+    if meta_map:
+        keys = sorted(meta_map.keys(), key=len, reverse=True)
+        ph_rx = re.compile("|".join(re.escape(k) for k in keys))
+
     doc = fitz.open()
     page = doc.new_page(width=a4.width, height=a4.height)
+    overlays = [{"redactions": [], "words": []}]
     y = margin + fontsize
+
+    def _draw_plain(x_start, chunk):
+        if not chunk:
+            return
+        page.insert_text((x_start, y), chunk, fontname="helv", fontsize=fontsize)
+        if not return_overlays:
+            return
+        for wm in re.finditer(r"\S+", chunk):
+            wx0 = x_start + tl(chunk[:wm.start()])
+            wx1 = x_start + tl(chunk[:wm.end()])
+            wr = fitz.Rect(wx0, y - fontsize * 0.85, wx1, y + fontsize * 0.25)
+            overlays[-1]["words"].append({"box": _rect_box(wr), "t": wm.group(0)})
+
     for par in text.split("\n"):
         for ln in wrap(par.rstrip()):
             if y > a4.height - margin:
                 page = doc.new_page(width=a4.width, height=a4.height)
+                overlays.append({"redactions": [], "words": []})
                 y = margin + fontsize
             if ln:
-                page.insert_text((margin, y), ln, fontname="helv",
-                                 fontsize=fontsize)
+                if ph_rx is None:
+                    _draw_plain(margin, ln)
+                else:
+                    pos = 0
+                    for m in ph_rx.finditer(ln):
+                        if m.start() > pos:
+                            _draw_plain(margin + tl(ln[:pos]), ln[pos:m.start()])
+                        ph = m.group(0)
+                        info = meta_map.get(ph) or {}
+                        hide_txt = bool(info.get("no_label"))
+                        x0 = margin + tl(ln[:m.start()])
+                        x1 = margin + tl(ln[:m.end()])
+                        r = fitz.Rect(x0 - 1.5, y - fontsize * 0.88,
+                                      x1 + 1.5, y + fontsize * 0.28)
+                        page.draw_rect(r, color=None, fill=REDACT_FILL)
+                        if not hide_txt:
+                            fs = _fit_fontsize(ph, r, max_fs=fontsize * 0.85)
+                            if fs:
+                                tw = fitz.get_text_length(ph, fontname="helv", fontsize=fs)
+                                tx = r.x0 + (r.width - tw) / 2
+                                ty = r.y0 + r.height / 2 + fs * 0.35
+                                page.insert_text((tx, ty), ph, fontname="helv",
+                                                 fontsize=fs, color=REDACT_TEXT)
+                        if return_overlays:
+                            overlays[-1]["redactions"].append({
+                                "box": _rect_box(r), "ph": ph,
+                                "value": info.get("value", ""), "no_label": hide_txt,
+                            })
+                        pos = m.end()
+                    if pos < len(ln):
+                        _draw_plain(margin + tl(ln[:pos]), ln[pos:])
             y += leading
 
     _scrub_metadata(doc)
     out = doc.tobytes(deflate=True)
     doc.close()
-    return out
+    return (out, overlays) if return_overlays else out

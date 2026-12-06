@@ -805,7 +805,19 @@ def _pdf_response(data, report, redactions, filename="documento_anonimizzato.pdf
     return resp
 
 
-def _build_anonymized_pdf():
+def _parse_json_param(name):
+    raw = _param(name)
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, (list, dict)):
+        return raw
+    try:
+        return json.loads(raw)
+    except Exception:
+        raise _ReqError(f"Parametro {name} non valido (atteso JSON).")
+
+
+def _build_anonymized_pdf(with_overlays=False):
     """Costruisce il PDF ANONIMIZZATO dall'input della richiesta. Stesso input di
     /analyze:
 
@@ -816,11 +828,11 @@ def _build_anonymized_pdf():
     - multipart con .md/.txt oppure {"text": ...} -> PDF ricostruito impaginando
       da zero il solo testo anonimizzato.
 
-    Il dizionario placeholder->valore NON viaggia sulla rete in nessuna delle due
-    direzioni: viene ricostruito qui, serve solo a localizzare le PII nel PDF e
-    muore con la richiesta. Per questo funziona identico anche con il dizionario
-    reversibile disattivato (MAPPING_ENABLED=False), dove il client non ne ha
-    nessuno.
+    Supporta anche lo stato modificato interattivamente dall'UI:
+    - `custom_entries`: lista JSON [{ph, value, no_label, manual}] -> evita una
+      seconda inferenza ML e applica esattamente i banner attivi nell'UI;
+    - `overrides`: {remove_phs: [...], add: [{ph, value, no_label}]} -> usato
+      quando il dizionario reversibile e' disattivato (il mapping resta sul server).
 
     Le pagine scansionate (lette con l'OCR) vengono coperte sui pixel: escono
     come immagine con le PII gia' cancellate e i placeholder scritti sopra.
@@ -829,22 +841,64 @@ def _build_anonymized_pdf():
     """
     text, src, ocr_res = _load_text()
     raw_excl = _param("exclude_tags")
+    custom_entries = _parse_json_param("custom_entries")
+    overrides = _parse_json_param("overrides")
+    anon_text_param = _param("anonymized_text")
     name = src.name if src is not None else ""
 
     text = (text or "").strip()
-    if not text:
+    if not text and not (anon_text_param and str(anon_text_param).strip()):
         raise _no_text_error(ocr_res, "anonimizzare")
 
     stem = os.path.splitext(_safe_name(name, "documento.pdf"))[0] or "documento"
     out_name = f"{stem}_anonimizzato.pdf"
 
-    excl = (server_config.parse_tag_list(raw_excl) if raw_excl is not None
-            else _get_prefs()[0])
-    # mapping_enabled=True e' interno: il risultato non esce da questa funzione.
-    res = analyze(text, excl, mapping_enabled=True)
-    if not res["mapping"]:
-        raise _ReqError("Nessuna PII trovata: non c'e' niente da "
-                        "anonimizzare in questo documento.", 422)
+    interactive = custom_entries is not None or overrides is not None
+    no_label_phs = set()
+    manual_phs = set()
+
+    if custom_entries is not None:
+        if not isinstance(custom_entries, list):
+            raise _ReqError("Parametro custom_entries non valido.")
+        mapping = {}
+        for item in custom_entries:
+            if not isinstance(item, dict):
+                continue
+            ph = str(item.get("ph") or "").strip()
+            val = str(item.get("value") or "").strip()
+            if not ph or not val:
+                continue
+            mapping[ph] = val
+            if item.get("no_label"):
+                no_label_phs.add(ph)
+            if item.get("manual"):
+                manual_phs.add(ph)
+        anon_text = str(anon_text_param) if anon_text_param is not None else text
+        n_entities = len(mapping)
+    else:
+        excl = (server_config.parse_tag_list(raw_excl) if raw_excl is not None
+                else _get_prefs()[0])
+        # mapping_enabled=True e' interno: il risultato non esce da questa funzione.
+        res = analyze(text, excl, mapping_enabled=True)
+        mapping = dict(res["mapping"])
+        anon_text = str(anon_text_param) if anon_text_param is not None else res["anonymized_text"]
+        n_entities = res["n_entities"]
+        if isinstance(overrides, dict):
+            for ph in overrides.get("remove_phs") or ():
+                mapping.pop(str(ph), None)
+            for item in overrides.get("add") or ():
+                if not isinstance(item, dict):
+                    continue
+                ph = str(item.get("ph") or "").strip()
+                val = str(item.get("value") or "").strip()
+                if ph and val:
+                    mapping[ph] = val
+                    manual_phs.add(ph)
+                    if item.get("no_label"):
+                        no_label_phs.add(ph)
+        elif not mapping:
+            raise _ReqError("Nessuna PII trovata: non c'e' niente da "
+                            "anonimizzare in questo documento.", 422)
 
     if src is not None and src.pdf is not None:
         seals = _param("ocr_redact_seals")
@@ -852,11 +906,12 @@ def _build_anonymized_pdf():
                  else _get_ocr_prefs()[2])
         try:
             out, report = pdf_export.redact_pdf(
-                src.pdf, res["mapping"], ocr_pages=(ocr_res or {}).get("pages"),
-                redact_seals=seals)
+                src.pdf, mapping, ocr_pages=(ocr_res or {}).get("pages"),
+                redact_seals=seals, no_label_phs=no_label_phs,
+                manual_phs=manual_phs, allow_empty=interactive)
         except pdf_export.PdfError as e:
             raise _ReqError(str(e))
-        if report["occurrences"] == 0:
+        if not interactive and report["occurrences"] == 0:
             hint = ("" if (ocr_res or {}).get("ocr_pages") else
                     " Se il documento e' una scansione, attiva l'OCR (modalita' "
                     "\"tutte le pagine\") e riprova.")
@@ -864,20 +919,30 @@ def _build_anonymized_pdf():
                             "testo non si localizzano nelle pagine." + hint, 422)
         return out, report, report["occurrences"], out_name
 
+    ph_meta = {
+        ph: {"value": val, "no_label": ph in no_label_phs}
+        for ph, val in mapping.items()
+    }
     try:
-        out = pdf_export.text_to_pdf(res["anonymized_text"])
+        if with_overlays:
+            out, overlays = pdf_export.text_to_pdf(
+                anon_text, return_overlays=True, ph_meta=ph_meta)
+            report = {"overlays": overlays}
+        else:
+            out = pdf_export.text_to_pdf(anon_text, ph_meta=ph_meta)
+            report = {}
     except pdf_export.PdfError as e:
         raise _ReqError(str(e))
     # testo reimpaginato da zero: nell'output c'e' solo il testo anonimizzato,
     # quindi niente residui e niente valori saltati da segnalare.
-    return out, {}, res["n_entities"], out_name
+    return out, report, n_entities, out_name
 
 
 @app.route("/pdf", methods=["POST"])
 def pdf_route():
     """Scarica il documento ANONIMIZZATO in PDF (vedi _build_anonymized_pdf)."""
     try:
-        out, report, redactions, name = _build_anonymized_pdf()
+        out, report, redactions, name = _build_anonymized_pdf(with_overlays=False)
     except _ReqError as e:
         return e.response()
     return _pdf_response(out, report, redactions, name)
@@ -892,9 +957,22 @@ def pdf_preview_route():
     Serve a non anonimizzare due volte: l'anteprima a destra e il download del PDF
     usano lo STESSO documento, generato una volta sola."""
     try:
-        out, report, redactions, name = _build_anonymized_pdf()
+        out, report, redactions, name = _build_anonymized_pdf(with_overlays=True)
     except _ReqError as e:
         return e.response()
+    raw_map = _param("include_mapping")
+    keep_map = (server_config.parse_bool(raw_map, _get_prefs()[1])
+                if raw_map is not None else _get_prefs()[1])
+    overlays = report.get("overlays") or []
+    if not keep_map:
+        overlays = [
+            {
+                "redactions": [{k: v for k, v in r.items() if k != "value"}
+                               for r in pg.get("redactions", [])],
+                "words": pg.get("words", []),
+            }
+            for pg in overlays
+        ]
     doc_id, n_pages = _store_doc(out, name, role="output")
     return jsonify({
         "doc_id": doc_id,
@@ -907,6 +985,7 @@ def pdf_preview_route():
         "not_found": len(report.get("not_found", [])),
         "ocr_pages": [i + 1 for i in report.get("ocr_pages", [])],
         "seals": report.get("seals", 0),
+        "overlays": overlays,
     })
 
 
