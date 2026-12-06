@@ -5,6 +5,18 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-06 — Modifica interattiva dei banner di anonimizzazione su Evidenziato e PDF censurato (`pdf_export.py`, `app.py`, `ui/index.html`)
+
+Dopo l'anonimizzazione, l'utente può ora rifinire manualmente il risultato direttamente nelle viste **Evidenziato** e **PDF censurato** con sincronizzazione automatica tra tutte e tre le viste (**Evidenziato**, **Testo**, **PDF censurato**) e il **Dizionario**:
+
+- **Rimozione di un banner:** un clic su qualsiasi banner colorato in *Evidenziato* o su qualsiasi rettangolo di redazione in *PDF censurato* rimuove l'anonimizzazione per quella voce e ripristina il testo in chiaro.
+- **Aggiunta di un banner (con o senza tag):** cliccando una parola o selezionando/trascinando una porzione di testo non anonimizzato su *Evidenziato* o *PDF censurato* si apre un popover contestuale che consente di coprire il dato **senza tag** (banner pieno senza etichetta testuale sul PDF e `••••` in *Evidenziato*, `[ANON_n]` in *Testo* e *Dizionario* per mantenere la reversibilità) oppure scegliendo uno dei 24 tag PII.
+- **Backend e prestazioni:** `pdf_export.redact_pdf()` e `text_to_pdf()` supportano `no_label_phs`, `manual_phs` (le voci scelte manualmente non vengono scartate da `_too_noisy`), `allow_empty` ed esportano `overlays` (coordinate di banner e parole in chiaro per pagina, anche su scansioni OCR). `/pdf/preview` e `/pdf` accettano lo stato modificato (`custom_entries` / `overrides`) evitando una seconda inferenza del modello ONNX ad ogni modifica e rispettando il vincolo di privacy quando il dizionario reversibile è disattivo.
+
+Test in `tests/test_interactive_redazione.py`.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
