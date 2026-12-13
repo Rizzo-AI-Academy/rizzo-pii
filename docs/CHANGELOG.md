@@ -34,6 +34,23 @@ una custom property `--z`) — nessuna modifica al backend, nessun modello coinv
 
 ---
 
+## 2026-09-28 — CF nel formato di stampa (`detectors.py`)
+
+Le voci CF della rete regex vedevano solo i sedici caratteri attaccati. Scritto a
+gruppi (`RSS MRA 85H12 H501V`), col trattino, a lettere spaziate o spezzato da un
+a-capo del testo estratto, il codice restava al modello: a gruppi, a capo o a lettere
+spaziate non lo copre per intero nell'84-89% dei casi, e ne resta in chiaro tutto o
+un pezzo accanto a un `[CF_1]`.
+
+`detect_cf_stampato` accetta i separatori solo nei raggruppamenti con cui il codice
+si stampa davvero (un a-capo invece ovunque, una volta), pretende il checksum e
+almeno tre cifre vere: senza quest'ultimo vincolo le lettere dell'omocodia fanno di
+"furono trattenute" un CF valido. Su 492M caratteri di testo reale (Wikipedia,
+testo legale, EUR-Lex, log) le span nuove sono 31, tutte codici fiscali veri stampati
+a gruppi negli allegati dei regolamenti UE; nessun falso positivo.
+
+---
+
 ## 2026-09-25 — Su Windows il drag & drop dei file non funzionava (`tauri/src-tauri/src/lib.rs`)
 
 Issue #96. La dropzone è HTML5 (`drop.addEventListener('drop', ...)` in `app.py`), ma la
