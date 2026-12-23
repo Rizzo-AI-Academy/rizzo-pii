@@ -117,12 +117,18 @@ else:
         MODEL_DIR = str(max(_versioned, key=lambda p: tuple(
             int(x) for x in re.search(r"-v([0-9][0-9.]*)$", p.name).group(1).split("."))))
     else:
-        _prod = _models / "rizzo-pii-0.3B"
-        MODEL_DIR = str(_prod if _prod.exists() else _models / "pii_model_legacy")
+        _fallbacks = (_models / "rizzo-pii-0.3B", _models / "pii_model_legacy")
+        _found = next((p for p in _fallbacks if p.exists()), None)
+        if _found is None:
+            # Nessuna cartella: MODEL_DIR e' quella attesa, che l'errore qui sotto nomina.
+            _v = APP_MODEL_VERSION or "1.5.0"
+            _found = (_models.parent / _v if os.sep in _v or "/" in _v      # e' un percorso
+                      else _models / f"rizzo-pii-0.3B-v{_v}")
+        MODEL_DIR = str(_found)
 
 # Se la cartella non c'e', dirlo QUI e con il comando giusto: senza questo controllo si
-# arriva a from_pretrained() con un path inventato (pii_model_legacy, ultimo fallback) e
-# l'errore parla di una cartella che l'utente non ha mai sentito nominare.
+# arriva al caricamento del modello con una cartella che non esiste e l'errore che ne
+# esce non dice come procurarsela.
 if not getattr(sys, "_MEIPASS", None) and not os.path.isdir(MODEL_DIR):
     _v = APP_MODEL_VERSION or "1.5.0"
     print(f"ERRORE: modello non trovato in {MODEL_DIR}\n"

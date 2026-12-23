@@ -5,6 +5,16 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-23 — "Modello non trovato" nomina la cartella attesa (`app.py`)
+
+Issue #144. Senza nessuna cartella modello, l'errore all'avvio indicava
+`models/pii_model_legacy` (l'ultimo ripiego) mentre il comando `hf download` suggerito
+subito sotto scarica in `models/rizzo-pii-0.3B-v1.5.0`. Ora la prima riga nomina la
+cartella attesa per `APP_MODEL_VERSION`; i ripieghi `rizzo-pii-0.3B` e `pii_model_legacy`
+valgono come prima quando esistono. Test in `tests/test_modello_mancante.py`.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
