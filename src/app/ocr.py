@@ -48,6 +48,13 @@ DEFAULT_MODE = "auto"
 # scansione (o una pagina vuota, che l'OCR attraversa in pochi millisecondi).
 MIN_NATIVE_ALNUM = 20
 
+# Scansione con un banner nativo sopra: immagine su almeno SCAN_IMAGE_SHARE della pagina
+# (la soglia di _page_dpi) e testo che tocca meno di MIN_TEXT_CELLS delle celle di una
+# griglia GRID_COLS x GRID_ROWS.
+SCAN_IMAGE_SHARE = 0.4
+GRID_COLS, GRID_ROWS = 10, 20
+MIN_TEXT_CELLS = 0.2
+
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif",
               ".jfif", ".pnm", ".pbm", ".pgm", ".ppm"}
 _IMAGE_MAGIC = (b"\x89PNG", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*", b"BM", b"GIF8")
@@ -220,10 +227,30 @@ def _alnum(s: str) -> int:
     return sum(ch.isalnum() for ch in s or "")
 
 
+def _image_with_little_text(page) -> bool:
+    """Scansione con sopra poco testo nativo: il banner della firma digitale, un timbro
+    di protocollo, il numero di pagina. Il testo c'e', ma il documento sta nell'immagine.
+    Si guarda QUANTA pagina tocca il testo, non quanti caratteri sono. Una scansione gia'
+    passata da un OCR ha un layer di testo invisibile e resta fuori."""
+    area = abs(page.rect)
+    if not any(abs(fitz.Rect(i["bbox"]) & page.rect) >= SCAN_IMAGE_SHARE * area
+               for i in page.get_image_info()):
+        return False
+    hidden = sum(len(s["chars"]) for s in page.get_texttrace() if s["type"] == 3)
+    if hidden >= MIN_NATIVE_ALNUM:         # layer invisibile di un OCR precedente
+        return False
+    w, h = page.rect.width / GRID_COLS, page.rect.height / GRID_ROWS
+    cells = set()
+    for x0, y0, x1, y1, *_ in page.get_text("words"):
+        for c in range(int(x0 / w), int(x1 / w) + 1):
+            cells.add((c, int((y0 + y1) / 2 / h)))
+    return len(cells) < MIN_TEXT_CELLS * GRID_COLS * GRID_ROWS
+
+
 def page_needs_ocr(page) -> bool:
     """Pagina senza un vero layer di testo: scansione, foto, testo convertito in curve."""
     try:
-        return _alnum(page.get_text()) < MIN_NATIVE_ALNUM
+        return _alnum(page.get_text()) < MIN_NATIVE_ALNUM or _image_with_little_text(page)
     except Exception:
         return True
 

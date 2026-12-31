@@ -5,6 +5,33 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-30 — PDF anonimizzato: dati che restavano leggibili senza avviso (`pdf_export.py`, `ocr.py`)
+
+[Issue #180](https://github.com/Rizzo-AI-Academy/rizzo-pii/issues/180). In otto punti del file un
+valore sopravviveva alla redazione, quasi sempre con `residual` vuoto. Ora:
+
+- le annotazioni che contengono un file o un media (`FileAttachment`, `Sound`, `Movie`...) si
+  eliminano, come già gli allegati del documento;
+- il dizionario Info si ricrea da zero: `set_metadata` non vede le chiavi libere;
+- le voci di list box e combo box si sostituiscono come il valore del campo;
+- i link esterni il cui URI contiene un valore, anche percent-encoded, si eliminano;
+- `/XFA` si toglie dall'AcroForm: è una seconda copia dei valori in XML;
+- valore predefinito (`/DV`) e descrizione (`/TU`) dei campi modulo si sostituiscono come il valore;
+- i file associati (`/AF`, PDF/A-3: per esempio l'XML di una fattura) si eliminano anche quando sono
+  elencati lì oltre che fra gli allegati;
+- le firme digitali si tolgono: il certificato contiene nome e codice fiscale del firmatario e la
+  modifica del documento invalida comunque la firma. Il report le conta in `signatures`.
+
+La verifica finale ora legge anche link, voci di menu, valori predefiniti, descrizioni dei campi e
+metadati standard.
+
+`page_needs_ocr` manda all'OCR anche la pagina con un'immagine su almeno il 40% e poco testo nativo
+intorno, per esempio il banner della firma digitale: prima si redigeva solo il banner e la scansione
+usciva intatta. Una scansione con un layer di testo invisibile resta fuori. Test in
+`tests/test_pdf_residui.py`.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
