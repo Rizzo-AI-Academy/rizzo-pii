@@ -51,6 +51,7 @@ Limiti noti:
 
 import re
 import unicodedata
+from urllib.parse import unquote
 
 import fitz  # PyMuPDF
 import pdf_text
@@ -202,6 +203,13 @@ def _too_noisy(value):
 # --------------------------------------------------------------------------- #
 def _scrub_metadata(doc):
     """Azzera i metadati classici e l'XMP: possono contenere PII (autore...)."""
+    # Il dizionario Info ammette chiavi libere (gestionali e add-in di Office ci
+    # scrivono cliente e numero di pratica) che set_metadata non vede: si stacca
+    # intero, set_metadata ne crea uno nuovo con le sole chiavi qui sotto.
+    try:
+        doc.xref_set_key(-1, "Info", "null")
+    except Exception:
+        pass
     try:
         # set_metadata aggiorna SOLO le chiavi passate: vanno azzerate tutte
         # esplicitamente, altrimenti autore/titolo originali restano nel file
@@ -257,6 +265,51 @@ def _scrub_annots(page, patterns):
     return done
 
 
+# Annotazioni che incorporano un file o un media: come gli allegati del documento
+# non sono ispezionabili, quindi si eliminano.
+_EMBEDDING_ANNOTS = ("FileAttachment", "Sound", "Movie", "RichMedia", "Screen", "3D")
+
+
+def _strip_embedding_annots(page):
+    done = 0
+    for a in list(page.annots() or ()):
+        if a.type[1] in _EMBEDDING_ANNOTS:
+            page.delete_annot(a)
+            done += 1
+    return done
+
+
+def _scrub_links(page, patterns):
+    """Elimina i link esterni il cui URI contiene un valore del dizionario, anche
+    percent-encoded (mailto:mario%2Erossi@...). Il testo del link resta."""
+    done = 0
+    for ln in list(page.get_links()):
+        uri = ln.get("uri") or ""
+        if uri and _sub_all(patterns, unquote(uri))[1]:
+            page.delete_link(ln)
+            done += 1
+    return done
+
+
+def _strip_xfa(doc):
+    """I moduli XFA tengono una seconda copia dei valori in XML, che AcroForm non vede."""
+    try:
+        root = doc.pdf_catalog()
+        kind, val = doc.xref_get_key(root, "AcroForm")
+        if kind == "xref":
+            xref, key = int(val.split()[0]), "XFA"
+        elif kind == "dict":
+            xref, key = root, "AcroForm/XFA"
+        else:
+            return 0
+        if doc.xref_get_key(xref, key)[0] == "null":
+            return 0
+        doc.xref_set_key(xref, key, "null")
+        return 1
+    except Exception:
+        return 0
+
+
 def _scrub_widgets(page, patterns):
     """Valore dei campi modulo AcroForm: sopravvive a qualsiasi redazione del
     content stream ed e' leggibile aprendo il PDF."""
@@ -267,6 +320,22 @@ def _scrub_widgets(page, patterns):
         return 0
     for w in widgets:
         try:
+            opts = w.choice_values
+            if opts:                      # voci di list box e combo box
+                new_opts, hit = [], 0
+                for o in opts:
+                    pair = [_sub_all(patterns, str(x)) for x in
+                            (o if isinstance(o, (list, tuple)) else (o,))]
+                    hit += sum(n for _, n in pair)
+                    vals = [v for v, _ in pair]
+                    new_opts.append(vals if isinstance(o, (list, tuple)) else vals[0])
+                if hit:
+                    w.choice_values = new_opts
+                    if isinstance(w.field_value, str):
+                        w.field_value = _sub_all(patterns, w.field_value)[0]
+                    w.update()
+                    done += hit
+                    continue
             val = w.field_value
             if not isinstance(val, str) or not val:
                 continue
@@ -277,6 +346,63 @@ def _scrub_widgets(page, patterns):
                 done += hit
         except Exception:
             continue
+    return done
+
+
+def _xref_keys(doc, xref):
+    try:
+        return set(doc.xref_get_keys(xref))
+    except Exception:
+        return set()
+
+
+def _field_strings(doc):
+    """(xref, chiave, testo) di valore, valore predefinito e descrizione dei campi
+    modulo, letti dagli oggetti: page.widgets() espone solo il valore corrente."""
+    for xref in range(1, doc.xref_length()):
+        keys = _xref_keys(doc, xref)
+        if not keys & {"FT", "Kids", "Parent"}:
+            continue
+        for key in keys & {"V", "DV", "TU"}:
+            kind, val = doc.xref_get_key(xref, key)
+            if kind == "string" and val:
+                yield xref, key, val
+
+
+def _scrub_field_strings(doc, patterns):
+    """Il valore predefinito (/DV) e' la copia che torna con "Reimposta modulo";
+    la descrizione (/TU) e' il testo che compare passando sul campo."""
+    done = 0
+    for xref, key, val in list(_field_strings(doc)):
+        new, hit = _sub_all(patterns, val)
+        if hit:
+            doc.xref_set_key(xref, key, fitz.get_pdf_str(new))
+            done += hit
+    return done
+
+
+def _strip_signatures(doc):
+    """Firme digitali: il certificato contiene nome e codice fiscale del firmatario,
+    la stampiglia li mostra. Modificare il documento invalida comunque la firma,
+    quindi si toglie intera, con i dati di validazione a lungo termine (DSS)."""
+    done = 0
+    for page in doc:
+        for w in list(page.widgets() or ()):
+            if w.field_type == fitz.PDF_WIDGET_TYPE_SIGNATURE:
+                xref = w.xref
+                page.delete_widget(w)
+                # il campo puo' restare elencato in AcroForm/Fields
+                for key in ("V", "AP", "TU"):
+                    doc.xref_set_key(xref, key, "null")
+                done += 1
+    for xref in range(1, doc.xref_length()):
+        if "ByteRange" in _xref_keys(doc, xref):
+            for key in ("Contents", "Cert", "Name", "Reason", "Location", "ContactInfo"):
+                doc.xref_set_key(xref, key, "null")
+    root = doc.pdf_catalog()
+    for key in ("Perms", "DSS"):
+        if key in _xref_keys(doc, root):
+            doc.xref_set_key(root, key, "null")
     return done
 
 
@@ -316,6 +442,22 @@ def _strip_embedded(doc):
             removed += 1
         except Exception:
             continue
+    # lo stesso allegato puo' stare in entrambi gli elenchi: non si conta due volte
+    return max(removed, _strip_associated(doc))
+
+
+def _strip_associated(doc):
+    """File associati (/AF, PDF/A-3: per esempio l'XML dentro una fattura). Sono un
+    secondo rimando allo stesso allegato: toglierlo dall'elenco dei nomi non basta."""
+    removed = 0
+    for xref in range(1, doc.xref_length()):
+        keys = _xref_keys(doc, xref)
+        if "AF" in keys:
+            doc.xref_set_key(xref, "AF", "null")
+        if "EF" in keys:
+            for key in ("EF", "F", "UF", "Desc"):
+                doc.xref_set_key(xref, key, "null")
+            removed += 1
     return removed
 
 
@@ -332,7 +474,13 @@ def _verify_residuals(pdf_bytes, items):
     pattern della redazione (sillabazione inclusa), altrimenti dichiarerebbe
     "0 residui" proprio nei casi che il matcher non sa gestire."""
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
-        text = _readable_text(doc)
+        parts = [_readable_text(doc), str(doc.metadata or "")]
+        for page in doc:
+            parts.extend(unquote(ln.get("uri") or "") for ln in page.get_links())
+            for w in page.widgets() or ():
+                parts.extend(str(o) for o in (w.choice_values or ()))
+        parts.extend(val for _, _, val in _field_strings(doc))
+        text = "\n".join(parts)
     residual = []
     for ph, val in items:
         pat = _value_pattern(val)
@@ -491,7 +639,9 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         "annots":         sostituzioni nelle annotazioni,
         "widgets":        sostituzioni nei campi modulo,
         "toc":            sostituzioni nei segnalibri,
-        "embedded":       allegati rimossi,
+        "embedded":       allegati rimossi (file, annotazioni con file, moduli XFA),
+        "signatures":     firme digitali rimosse (il certificato identifica il firmatario),
+        "links":          link esterni rimossi perche' contenevano un valore,
         "ocr_pages":      pagine redatte sui pixel (scansioni),
         "seals":          timbri coperti sulle pagine OCR,
     }
@@ -529,10 +679,12 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
 
     by_ph = {ph: 0 for ph, _, _ in usable}
     patterns = [(pat, ph) for ph, _, pat in usable]   # per annot/widget/TOC
-    total = n_annots = n_widgets = n_seals = 0
+    total = n_annots = n_widgets = n_seals = n_links = n_emb = 0
     raster_pages = []
 
     for pno, page in enumerate(doc):
+        n_emb += _strip_embedding_annots(page)
+        n_links += _scrub_links(page, patterns)
         if pno in ocr_pages:
             hits, seals = _redact_scanned_page(page, ocr_pages[pno], usable,
                                                fill, text_color, redact_seals)
@@ -570,7 +722,10 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         n_widgets += _scrub_widgets(page, patterns)
 
     n_toc = _scrub_toc(doc, patterns)
-    n_emb = _strip_embedded(doc)
+    n_emb += _strip_embedded(doc)
+    n_emb += _strip_xfa(doc)
+    n_widgets += _scrub_field_strings(doc, patterns)
+    n_signatures = _strip_signatures(doc)
     _scrub_metadata(doc)
     out = doc.tobytes(garbage=3, deflate=True)
     doc.close()
@@ -586,6 +741,8 @@ def redact_pdf(pdf_bytes, mapping, fill=REDACT_FILL, text_color=REDACT_TEXT,
         "widgets": n_widgets,
         "toc": n_toc,
         "embedded": n_emb,
+        "links": n_links,
+        "signatures": n_signatures,
         "ocr_pages": raster_pages,
         "seals": n_seals,
     }
