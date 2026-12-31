@@ -5,6 +5,16 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-31 — Telemetria di ONNX Runtime spenta (`onnx_ner.py`, `docmd/common.py`)
+
+Dalla 1.29 (agosto 2026) le build ufficiali di ONNX Runtime per Linux e macOS inviano telemetria a
+Microsoft, attiva di default; nella 1.32 anche quelle per Windows. Il progetto non fissa la versione,
+quindi una nuova installazione la prende. Ora l'app imposta `ORT_DISABLE_TELEMETRY=1` prima di
+importare `onnxruntime`, in tutti i modi di avvio: sorgenti, Docker, app desktop. Chi imposta già la
+variabile mantiene il suo valore. Test in `tests/test_telemetria.py`.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
