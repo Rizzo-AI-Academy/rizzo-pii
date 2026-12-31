@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
-import numpy as np
-import onnxruntime as ort
-import yaml
+# Prima di importare onnxruntime: vedi onnx_ner.py.
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+
+import numpy as np  # noqa: E402
+import onnxruntime as ort  # noqa: E402
+import yaml  # noqa: E402
 
 
 def create_session(model_path: Path, threads: int | None = None) -> ort.InferenceSession:

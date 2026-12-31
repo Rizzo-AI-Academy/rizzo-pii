@@ -31,6 +31,10 @@ import os
 
 import numpy as np
 
+# Dalla 1.29 le build ufficiali di ONNX Runtime inviano telemetria a Microsoft, attiva di
+# default. La variabile va impostata prima di importare onnxruntime (qui e in docmd/common.py).
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+
 ONNX_CANDIDATES = ("onnx/model.onnx", "model.onnx")
 
 
