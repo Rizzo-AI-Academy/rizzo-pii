@@ -207,10 +207,12 @@ Range), 4 tentativi, proxy da `HTTPS_PROXY`, avanzamento nello splash. Li tiene 
 successivi) e li passa al sidecar con **`PII_MODEL_DIR`**, che in `app.py` vince sul modello
 impacchettato. L'**offline** (`…-Setup-offline.exe`) ha i pesi in `_internal/pii_model/`: Tauri lo
 riconosce e non scarica nulla. **Nuova versione del modello** = pubblicare l'ONNX su HF, poi
-aggiornare `MODEL_VERSION`/`MODEL_COMMIT`/`MODEL_FILES` in `model.rs` (+ `MODEL_REV` in CI).
+aggiornare `MODEL_VERSION`/`MODEL_COMMIT`/`MODEL_FILES` in `model.rs` (+ `MODEL_REV` in CI) e gli
+stessi valori in `nix/models.nix`.
 
 **Config:** `.env` (segreti W&B, **gitignorato**), `.gitignore`, `build.spec`/`build_sidecar.spec`/
-`installer.iss` + `tauri/` (packaging).
+`installer.iss` + `tauri/` (packaging), `flake.nix` + `nix/` (pacchetto Nix e modulo NixOS: versioni
+fissate, solo ONNX, `nix flake check` per i test).
 **Artefatti non versionati** (gitignored): `dataset/`, `models/`, `experiments/`, `wandb/`, `build_env/`,
 `dist/`, `build/`, `tauri/node_modules/`, `tauri/src-tauri/{target,gen,backend}/`.
 

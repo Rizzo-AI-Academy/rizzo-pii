@@ -319,7 +319,7 @@ Packaging instructions in **[docs/BUILD.md](docs/BUILD.md)**.
 ## Inference quickstart
 
 Just want to **anonymize documents**? You do not need the dataset, the training scripts or a GPU —
-only the model. Three ways, all of them fully local. (Regenerating the data and retraining is a
+only the model. Four ways, all of them fully local. (Regenerating the data and retraining is a
 different flow: **[Quickstart](#quickstart)**, further down.)
 
 ### Run with Docker
@@ -363,6 +363,55 @@ docker run -d -p 127.0.0.1:8080:8080 -e PII_PORT=8080 \
 > wheels and the NVIDIA container runtime. Note that `Dockerfile.linux` is a different thing: it is
 > the reproducible **build** environment for the Linux `.deb`/AppImage bundles, described in
 > [docs/BUILD.md](docs/BUILD.md).
+
+### Run with Nix
+
+One command, on Linux (x86-64, ARM) and Apple Silicon Macs. It needs
+[Nix with flakes enabled](https://wiki.nixos.org/wiki/Flakes).
+
+```bash
+nix run github:Rizzo-AI-Academy/rizzo-pii                       # -> http://127.0.0.1:5005
+nix run github:Rizzo-AI-Academy/rizzo-pii -- --port 8080 --exclude-tags AGE,GENDER --no-mapping
+```
+
+The first run downloads the dependencies and the models (~1.3 GB for the models), then nothing else:
+every version is pinned in `flake.lock`, and the models are pinned to a Hugging Face commit and
+checked against their sha256 ([`nix/models.nix`](nix/models.nix)). Inference is ONNX Runtime on the
+CPU, without PyTorch. The nixpkgs build of ONNX Runtime has no telemetry, and the wrapper also sets
+`ORT_DISABLE_TELEMETRY=1`.
+
+From a clone, `nix develop` opens a shell with the app dependencies and the same models, and
+`nix flake check` runs the test suite plus a live test with the real models. The shell does not
+cover training, which needs the CUDA setup described in [Quickstart](#quickstart).
+
+**As a NixOS service.** The module runs the API with no network of its own: systemd opens the port
+and hands it over, and the service itself cannot create sockets: it answers requests but cannot
+contact anything.
+
+```nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+  inputs.rizzo-pii.url = "github:Rizzo-AI-Academy/rizzo-pii";
+
+  outputs = { nixpkgs, rizzo-pii, ... }: {
+    nixosConfigurations.server = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        rizzo-pii.nixosModules.default
+        {
+          services.rizzo-pii = {
+            enable = true;                                 # 127.0.0.1:5005
+            environment.PII_EXCLUDE_TAGS = "AGE,GENDER";   # optional, same variables as Docker
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+The API has no authentication: before changing `services.rizzo-pii.host`, put a proxy that adds it
+in front.
 
 ### Run the web app from source
 
@@ -606,6 +655,8 @@ rizzo_pii/
 ├─ requirements.txt          Python dependencies (see the cu128 note for Blackwell GPUs)
 ├─ Dockerfile                the web app in a container (CPU deps + model baked in)
 ├─ Dockerfile.linux          reproducible build env for the Linux .deb/AppImage bundles
+├─ flake.nix, flake.lock     Nix package, dev shell and checks (pinned versions)
+├─ nix/                      package, pinned models, NixOS module and its tests
 ├─ .env.example              template for the optional W&B / Gemini keys
 ├─ CLAUDE.md                 operating instructions + environment constraints (GPU, CUDA…)
 ├─ report/                   the technical report (PDF + Typst source)

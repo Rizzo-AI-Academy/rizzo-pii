@@ -5,6 +5,25 @@ Le voci più recenti in alto. (Codice: `src/training/train_pii.py` salvo diverso
 
 ---
 
+## 2026-12-31 — Flake Nix: app, shell di sviluppo e servizio NixOS (`flake.nix`, `nix/`)
+
+`nix run` avvia l'app con un comando su Linux (x86-64 e ARM) e sui Mac Apple Silicon. Il codice
+dell'app non cambia.
+
+- **Versioni fissate:** dipendenze da `nixos-26.11` tramite `flake.lock`; modelli PII e OCR scaricati
+  a un commit preciso di Hugging Face e verificati con sha256 (`nix/models.nix`). Versione,
+  commit e hash del modello PII sono gli stessi di `model.rs`: vanno aggiornati in entrambi i file.
+- **Solo ONNX su CPU**, come nell'app impacchettata: niente torch.
+- **Telemetria di ONNX Runtime spenta:** la build di nixpkgs non la contiene, e il comando imposta
+  comunque `ORT_DISABLE_TELEMETRY=1`.
+- **Modulo NixOS** (`services.rizzo-pii`): la porta la apre systemd e il servizio non può creare
+  socket, quindi risponde alle richieste ma non può contattare nessuno.
+- **`nix flake check`** esegue la suite in `tests/`, compresi i test che la CI salta per mancanza
+  delle dipendenze, e una prova dal vivo con i modelli veri. Su Linux prova anche il servizio in una
+  macchina virtuale.
+
+---
+
 ## 2026-10-22 — Il PDF protetto da password si riconosce già al caricamento (`app.py`)
 
 Completa la voce del 2026-09-25: lì il server rispondeva già col messaggio chiaro, ma
